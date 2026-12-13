@@ -1,227 +1,279 @@
-/**
- * Pure, DOM-free game engine for The HandType Cricket.
- */
+export const GAME_MODES = {
+  CLASSIC: 'classic',
+  TIMED: 'timed',
+  SUPER_OVER: 'super_over',
+};
 
-export const VALID_NUMBERS = [0, 1, 2, 3, 4, 5, 6];
+export const MODE_CONFIG = {
+  [GAME_MODES.CLASSIC]: {
+    maxWickets: 1,
+    maxBalls: Infinity,
+    durationSeconds: null,
+  },
+  [GAME_MODES.TIMED]: {
+    maxWickets: 3,
+    maxBalls: Infinity,
+    durationSeconds: 60,
+  },
+  [GAME_MODES.SUPER_OVER]: {
+    maxWickets: 2,
+    maxBalls: 6,
+    durationSeconds: null,
+  },
+};
 
-/**
- * Picks a uniform random integer from 0 to 6, independent of player input.
- * @param {() => number} rng - Optional random function returning [0, 1) for deterministic testing.
- * @returns {number}
- */
-export function getComputerPick(rng = Math.random) {
-  return Math.floor(rng() * 7);
+const TIMED_BEST_STORAGE_KEY = 'handtype_cricket_timed_best_v1';
+
+export function getTimedBestScore() {
+  try {
+    const raw = localStorage.getItem(TIMED_BEST_STORAGE_KEY);
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : 0;
+  } catch {
+    return 0;
+  }
 }
 
-/**
- * Resolves the coin toss and determines initial roles.
- * @param {'heads' | 'tails'} playerCall
- * @param {'bat' | 'bowl'} winnerChoice - Used if player wins toss; CPU picks randomly if CPU wins.
- * @param {() => number} rng
- * @returns {{ coinResult: 'heads' | 'tails', winner: 'player' | 'cpu', playerInitialRole: 'batting' | 'bowling' }}
- */
-export function resolveToss(playerCall, winnerChoice = 'bat', rng = Math.random) {
-  const normalizedCall = playerCall.toLowerCase();
-  if (normalizedCall !== 'heads' && normalizedCall !== 'tails') {
-    throw new Error('Invalid toss call. Must be "heads" or "tails".');
+export function saveTimedBestScore(score) {
+  const prevBest = getTimedBestScore();
+  const nextBest = Math.max(prevBest, Math.floor(score));
+  try {
+    localStorage.setItem(TIMED_BEST_STORAGE_KEY, String(nextBest));
+  } catch {
+    // Ignore storage errors in restricted environments
   }
+  return nextBest;
+}
 
-  const coinResult = rng() < 0.5 ? 'heads' : 'tails';
-  const winner = coinResult === normalizedCall ? 'player' : 'cpu';
-
-  let playerInitialRole;
-  if (winner === 'player') {
-    if (winnerChoice !== 'bat' && winnerChoice !== 'bowl') {
-      throw new Error('Invalid choice. Must be "bat" or "bowl".');
-    }
-    playerInitialRole = winnerChoice === 'bat' ? 'batting' : 'bowling';
-  } else {
-    const cpuChoice = rng() < 0.5 ? 'bat' : 'bowl';
-    playerInitialRole = cpuChoice === 'bat' ? 'bowling' : 'batting';
-  }
+export function resolveToss(playerCall) {
+  const coinResult = Math.random() < 0.5 ? 'heads' : 'tails';
+  const winner = playerCall === coinResult ? 'player' : 'cpu';
+  const playerInitialRole =
+    winner === 'player' ? null : Math.random() < 0.5 ? 'batting' : 'bowling';
 
   return {
+    playerCall,
     coinResult,
     winner,
     playerInitialRole,
   };
 }
 
-/**
- * Evaluates a single delivery and returns a standardized ball record.
- * @param {object} params
- * @param {number} params.ballNumber - 1-based ball number in the current innings.
- * @param {number} params.playerPick - Integer 0..6.
- * @param {number} params.cpuPick - Integer 0..6.
- * @param {'batting' | 'bowling'} params.playerRole - Player's role on this delivery.
- * @returns {{ ballNumber: number, playerPick: number, cpuPick: number, runs: number, isOut: boolean, playerRole: 'batting' | 'bowling' }}
- */
-export function resolveBall({ ballNumber, playerPick, cpuPick, playerRole }) {
-  if (!Number.isInteger(playerPick) || playerPick < 0 || playerPick > 6) {
-    throw new Error(`Invalid playerPick: ${playerPick}. Must be an integer from 0 to 6.`);
-  }
-  if (!Number.isInteger(cpuPick) || cpuPick < 0 || cpuPick > 6) {
-    throw new Error(`Invalid cpuPick: ${cpuPick}. Must be an integer from 0 to 6.`);
-  }
-  if (playerRole !== 'batting' && playerRole !== 'bowling') {
-    throw new Error(`Invalid playerRole: ${playerRole}. Must be "batting" or "bowling".`);
-  }
-
-  const isOut = playerPick === cpuPick;
-  const batterPick = playerRole === 'batting' ? playerPick : cpuPick;
-  const runs = isOut ? 0 : batterPick;
+export function createMatchState(playerInitialRole = 'batting', mode = GAME_MODES.CLASSIC) {
+  const resolvedMode = MODE_CONFIG[mode] ? mode : GAME_MODES.CLASSIC;
+  const config = MODE_CONFIG[resolvedMode];
+  const initialRole = resolvedMode === GAME_MODES.TIMED ? 'batting' : playerInitialRole;
 
   return {
-    ballNumber,
-    playerPick,
-    cpuPick,
-    runs,
-    isOut,
-    playerRole,
-  };
-}
-
-/**
- * Creates a fresh match state object after the toss.
- * @param {'batting' | 'bowling'} playerInitialRole
- * @returns {object}
- */
-export function createMatchState(playerInitialRole) {
-  if (playerInitialRole !== 'batting' && playerInitialRole !== 'bowling') {
-    throw new Error('playerInitialRole must be "batting" or "bowling".');
-  }
-
-  return {
+    mode: resolvedMode,
     innings: 1,
-    playerRole: playerInitialRole,
+    playerInitialRole: initialRole,
+    playerRole: initialRole, // 'batting' | 'bowling'
     playerScore: 0,
     cpuScore: 0,
+    wicketsLost: 0,
+    maxWickets: config.maxWickets,
+    wicketsLeft: config.maxWickets,
+    ballsBowledInInnings: 0,
+    maxBalls: config.maxBalls,
+    ballsLeft: Number.isFinite(config.maxBalls) ? config.maxBalls : null,
+    timeLeft: config.durationSeconds,
+    isTimeUp: false,
     target: null,
-    isMatchOver: false,
     balls: [],
+    isMatchOver: false,
   };
 }
 
-/**
- * Advances the match state by playing one ball, handling innings transitions and chase termination.
- * @param {object} state - Current match state created by createMatchState.
- * @param {number} playerPick - Integer 0..6.
- * @param {number} [explicitCpuPick] - Optional override for deterministic tests; defaults to fair RNG.
- * @returns {{ state: object, ball: object, inningsEnded: boolean, matchResult: object | null }}
- */
-export function playBall(state, playerPick, explicitCpuPick = getComputerPick()) {
-  if (state.isMatchOver) {
-    throw new Error('Cannot play ball: match is already over.');
+export function tickTimedClock(prevState, elapsedSeconds) {
+  if (prevState.mode !== GAME_MODES.TIMED || prevState.isMatchOver || prevState.timeLeft === null) {
+    return { state: prevState, timeExpired: false };
   }
 
-  const currentInningsBalls = state.balls.filter((b) => b.innings === state.innings);
-  const ballNumber = currentInningsBalls.length + 1;
-
-  const outcome = resolveBall({
-    ballNumber,
-    playerPick,
-    cpuPick: explicitCpuPick,
-    playerRole: state.playerRole,
-  });
-
-  const ballRecord = {
-    ...outcome,
-    innings: state.innings,
-  };
-
-  const nextState = {
-    ...state,
-    balls: [...state.balls, ballRecord],
-  };
-
-  if (state.playerRole === 'batting') {
-    nextState.playerScore += outcome.runs;
-  } else {
-    nextState.cpuScore += outcome.runs;
-  }
-
-  let inningsEnded = false;
-
-  if (state.innings === 1) {
-    if (outcome.isOut) {
-      inningsEnded = true;
-      const firstInningsScore =
-        state.playerRole === 'batting' ? nextState.playerScore : nextState.cpuScore;
-      nextState.target = firstInningsScore + 1;
-      nextState.innings = 2;
-      nextState.playerRole = state.playerRole === 'batting' ? 'bowling' : 'batting';
-    }
-  } else if (state.innings === 2) {
-    const chaserScore =
-      state.playerRole === 'batting' ? nextState.playerScore : nextState.cpuScore;
-
-    if (chaserScore >= nextState.target || outcome.isOut) {
-      inningsEnded = true;
-      nextState.isMatchOver = true;
-    }
-  }
-
-  const matchResult = nextState.isMatchOver ? getMatchResult(nextState) : null;
+  const nextTime = Math.max(0, prevState.timeLeft - Math.max(0, elapsedSeconds));
+  const timeExpired = nextTime <= 0;
 
   return {
-    state: nextState,
+    state: {
+      ...prevState,
+      timeLeft: nextTime,
+      isTimeUp: prevState.isTimeUp || timeExpired,
+    },
+    timeExpired,
+  };
+}
+
+export function finishTimedMatch(prevState, bestScoreOverride = null) {
+  if (prevState.mode !== GAME_MODES.TIMED) {
+    return { state: prevState, matchResult: null };
+  }
+
+  const bestScore =
+    typeof bestScoreOverride === 'number'
+      ? Math.max(bestScoreOverride, prevState.playerScore)
+      : saveTimedBestScore(prevState.playerScore);
+
+  const state = {
+    ...prevState,
+    timeLeft: prevState.timeLeft !== null ? Math.max(0, prevState.timeLeft) : 0,
+    isTimeUp: true,
+    isMatchOver: true,
+  };
+
+  const matchResult = {
+    mode: GAME_MODES.TIMED,
+    status: 'timed_complete',
+    margin:
+      prevState.playerScore > 0 && prevState.playerScore >= bestScore
+        ? `New Personal Best! ${prevState.playerScore} runs in 60s!`
+        : `Time's up! You scored ${prevState.playerScore} runs!`,
+    playerScore: prevState.playerScore,
+    cpuScore: prevState.cpuScore,
+    wicketsLost: prevState.wicketsLost,
+    ballsFaced: prevState.ballsBowledInInnings,
+    bestScore,
+  };
+
+  return { state, matchResult };
+}
+
+function getCpuPick() {
+  return Math.floor(Math.random() * 7); // 0 to 6
+}
+
+export function playBall(prevState, playerPick, cpuPickOverride = null) {
+  if (prevState.isMatchOver) {
+    return { state: prevState, ball: null, inningsEnded: true, matchResult: null };
+  }
+
+  const state = {
+    ...prevState,
+    balls: [...prevState.balls],
+  };
+
+  // Single-ball rule unchanged: fair random 0–6, matching number = out, otherwise runs added
+  const cpuPick =
+    typeof cpuPickOverride === 'number' && cpuPickOverride >= 0 && cpuPickOverride <= 6
+      ? cpuPickOverride
+      : getCpuPick();
+
+  const isOut = playerPick === cpuPick;
+  const batterPick = state.playerRole === 'batting' ? playerPick : cpuPick;
+  const runs = isOut ? 0 : batterPick;
+
+  if (isOut) {
+    state.wicketsLost += 1;
+    state.wicketsLeft = Math.max(0, state.maxWickets - state.wicketsLost);
+  } else if (state.playerRole === 'batting') {
+    state.playerScore += runs;
+  } else {
+    state.cpuScore += runs;
+  }
+
+  state.ballsBowledInInnings += 1;
+  if (Number.isFinite(state.maxBalls)) {
+    state.ballsLeft = Math.max(0, state.maxBalls - state.ballsBowledInInnings);
+  }
+
+  const ballRecord = {
+    mode: state.mode,
+    innings: state.innings,
+    playerRole: state.playerRole,
+    playerPick,
+    cpuPick,
+    isOut,
+    runs,
+  };
+  state.balls.push(ballRecord);
+
+  let inningsEnded = false;
+  let matchResult = null;
+
+  // ---------------------------------------------------------
+  // MODE 1: TIMED (Solo 60s score attack, 3 wickets)
+  // ---------------------------------------------------------
+  if (state.mode === GAME_MODES.TIMED) {
+    const outOfWickets = state.wicketsLost >= state.maxWickets;
+    const outOfTime = state.isTimeUp || (state.timeLeft !== null && state.timeLeft <= 0);
+
+    if (outOfWickets || outOfTime) {
+      inningsEnded = true;
+      const finished = finishTimedMatch(state);
+      return {
+        state: finished.state,
+        ball: ballRecord,
+        inningsEnded: true,
+        matchResult: finished.matchResult,
+      };
+    }
+
+    return { state, ball: ballRecord, inningsEnded: false, matchResult: null };
+  }
+
+  // ---------------------------------------------------------
+  // MODE 2 & 3: CLASSIC & SUPER OVER (2-innings chase)
+  // ---------------------------------------------------------
+  const wicketsExhausted = state.wicketsLost >= state.maxWickets;
+  const ballsExhausted =
+    Number.isFinite(state.maxBalls) && state.ballsBowledInInnings >= state.maxBalls;
+
+  if (state.innings === 1) {
+    if (wicketsExhausted || ballsExhausted) {
+      inningsEnded = true;
+      const firstInningsTotal =
+        state.playerRole === 'batting' ? state.playerScore : state.cpuScore;
+      state.target = firstInningsTotal + 1;
+      state.innings = 2;
+      state.playerRole = state.playerRole === 'batting' ? 'bowling' : 'batting';
+      state.wicketsLost = 0;
+      state.wicketsLeft = state.maxWickets;
+      state.ballsBowledInInnings = 0;
+      state.ballsLeft = Number.isFinite(state.maxBalls) ? state.maxBalls : null;
+    }
+  } else {
+    const chasingScore =
+      state.playerRole === 'batting' ? state.playerScore : state.cpuScore;
+    const targetReached = chasingScore >= state.target;
+
+    if (targetReached || wicketsExhausted || ballsExhausted) {
+      inningsEnded = true;
+      state.isMatchOver = true;
+      matchResult = evaluateMatchResult(state);
+    }
+  }
+
+  return {
+    state,
     ball: ballRecord,
     inningsEnded,
     matchResult,
   };
 }
 
-/**
- * Computes the final match result once the match is complete.
- * @param {object} state
- * @returns {{ status: 'in_progress' | 'won' | 'lost' | 'tied', winner: 'player' | 'cpu' | 'none', playerScore: number, cpuScore: number, margin: string }}
- */
-export function getMatchResult(state) {
-  if (!state.isMatchOver) {
-    return {
-      status: 'in_progress',
-      winner: 'none',
-      playerScore: state.playerScore,
-      cpuScore: state.cpuScore,
-      margin: 'Match still in progress',
-    };
+function evaluateMatchResult(state) {
+  const { playerScore, cpuScore, playerRole, mode } = state;
+
+  if (playerScore > cpuScore) {
+    const margin =
+      playerRole === 'batting'
+        ? 'You chased down the target!'
+        : `You won by ${playerScore - cpuScore} run${playerScore - cpuScore === 1 ? '' : 's'}!`;
+    return { mode, status: 'won', margin, playerScore, cpuScore };
   }
 
-  if (state.playerScore > state.cpuScore) {
-    const diff = state.playerScore - state.cpuScore;
+  if (cpuScore > playerScore) {
     const margin =
-      state.playerRole === 'batting'
-        ? 'Player chased the target'
-        : `Player won by ${diff} run${diff === 1 ? '' : 's'}`;
-    return {
-      status: 'won',
-      winner: 'player',
-      playerScore: state.playerScore,
-      cpuScore: state.cpuScore,
-      margin,
-    };
-  }
-
-  if (state.cpuScore > state.playerScore) {
-    const diff = state.cpuScore - state.playerScore;
-    const margin =
-      state.playerRole === 'bowling'
-        ? 'CPU chased the target'
-        : `CPU won by ${diff} run${diff === 1 ? '' : 's'}`;
-    return {
-      status: 'lost',
-      winner: 'cpu',
-      playerScore: state.playerScore,
-      cpuScore: state.cpuScore,
-      margin,
-    };
+      playerRole === 'bowling'
+        ? 'CPU chased down your target!'
+        : `CPU won by ${cpuScore - playerScore} run${cpuScore - playerScore === 1 ? '' : 's'}.`;
+    return { mode, status: 'lost', margin, playerScore, cpuScore };
   }
 
   return {
-    status: 'tied',
-    winner: 'none',
-    playerScore: state.playerScore,
-    cpuScore: state.cpuScore,
-    margin: 'Match tied',
+    mode,
+    status: 'draw',
+    margin: `Scores level at ${playerScore} runs apiece!`,
+    playerScore,
+    cpuScore,
   };
 }

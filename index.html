@@ -133,7 +133,7 @@
     </section>
 
     <!-- =========================================================
-         POPUP OVERLAY: SELECT MODE
+         POPUP OVERLAY: SELECT MODE (All 3 Modes Active)
          ========================================================= -->
     <div id="modal-select-mode" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="modal-mode-title">
       <div class="cream-panel mode-panel">
@@ -153,18 +153,18 @@
             <span class="bar-chevron">›</span>
           </button>
 
-          <button type="button" class="mode-row mode-locked" disabled aria-disabled="true">
+          <button id="btn-mode-timed" type="button" class="mode-row mode-timed">
             <span class="mode-svg-icon">⏱️</span>
             <span class="bar-sep"></span>
-            <span class="mode-name">Timed</span>
-            <span class="coming-soon-badge">Coming Soon</span>
+            <span class="mode-name">Timed (60s)</span>
+            <span class="bar-chevron">›</span>
           </button>
 
-          <button type="button" class="mode-row mode-locked" disabled aria-disabled="true">
+          <button id="btn-mode-super-over" type="button" class="mode-row mode-super-over">
             <span class="mode-svg-icon">🏆</span>
             <span class="bar-sep"></span>
             <span class="mode-name">Super Over</span>
-            <span class="coming-soon-badge">Coming Soon</span>
+            <span class="bar-chevron">›</span>
           </button>
         </div>
       </div>
@@ -310,11 +310,15 @@
     </section>
 
     <!-- =========================================================
-         SCREEN 6: MAIN GAME ARENA (Hands Clash + 3-2-1-Show Reveal)
+         SCREEN 6: MAIN GAME ARENA (Hands Clash + Reveal)
          ========================================================= -->
     <section id="screen-game" class="screen" hidden aria-label="Match Arena">
       <button id="btn-game-exit" type="button" class="round-btn round-blue top-left-back" aria-label="Exit to Options">
         <svg viewBox="0 0 24 24" class="icon-svg"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
+      </button>
+
+      <button id="btn-game-settings" type="button" class="round-btn round-gold top-right-settings" aria-label="Pause and Open Settings" title="Settings">
+        <svg viewBox="0 0 24 24" class="icon-svg"><path d="M19.14 12.94c.04-.31.06-.63.06-.94 0-.31-.02-.63-.06-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg>
       </button>
 
       <!-- Top Scoreboard HUD -->
@@ -323,9 +327,19 @@
           <span id="hud-innings">1st Innings</span> • <strong id="hud-role">Batting</strong>
         </div>
 
+        <div id="hud-timer-pill" class="hud-pill pill-timer" hidden>
+          <span>TIME</span>
+          <strong id="hud-timer">60s</strong>
+        </div>
+
         <div class="hud-pill pill-main-score">
           <span>SCORE</span>
           <strong id="hud-score" class="score-counter">0</strong>
+        </div>
+
+        <div id="hud-wickets-pill" class="hud-pill pill-wickets" hidden>
+          <span>WICKETS LEFT</span>
+          <strong id="hud-wickets">3</strong>
         </div>
 
         <div id="hud-target-pill" class="hud-pill pill-target" hidden>
@@ -334,7 +348,7 @@
         </div>
 
         <div class="hud-pill pill-balls">
-          <span>BALLS</span>
+          <span id="hud-balls-label">BALLS</span>
           <strong id="hud-balls">0</strong>
         </div>
       </header>
@@ -387,7 +401,7 @@
     </section>
 
     <!-- =========================================================
-         SCREEN 7: RESULT SCREEN (You Won / CPU Won / CSS Draw Banner)
+         SCREEN 7: RESULT SCREEN (Classic, Super Over & Timed Summary)
          ========================================================= -->
     <section id="screen-result" class="screen" hidden aria-label="Match Result Screen">
       <div class="result-banner-wrap">
@@ -396,12 +410,17 @@
         <div id="css-draw-banner" class="css-draw-banner" hidden>
           <span>MATCH TIED!</span>
         </div>
+        <!-- CSS Timed Banner (Shown on Timed Score Attack completion) -->
+        <div id="css-timed-banner" class="css-timed-banner" hidden>
+          <span>TIMED SCORE ATTACK!</span>
+        </div>
       </div>
 
       <div class="cream-panel result-card">
         <p id="result-margin-text" class="result-margin">You won by 12 runs!</p>
 
-        <div class="result-score-grid">
+        <!-- Standard 2-Box Score Grid (Classic & Super Over) -->
+        <div id="result-versus-grid" class="result-score-grid">
           <div class="score-box box-blue">
             <span>YOUR SCORE</span>
             <strong id="res-player-score">0</strong>
@@ -409,6 +428,26 @@
           <div class="score-box box-red">
             <span>CPU SCORE</span>
             <strong id="res-cpu-score">0</strong>
+          </div>
+        </div>
+
+        <!-- 4-Stat Summary Grid (Timed Mode Only) -->
+        <div id="result-timed-grid" class="result-timed-grid" hidden>
+          <div class="score-box box-blue">
+            <span>FINAL SCORE</span>
+            <strong id="res-timed-score">0</strong>
+          </div>
+          <div class="score-box box-gold">
+            <span>BEST TIMED</span>
+            <strong id="res-timed-best">0</strong>
+          </div>
+          <div class="score-box box-red">
+            <span>WICKETS LOST</span>
+            <strong id="res-timed-wickets">0 / 3</strong>
+          </div>
+          <div class="score-box box-slate">
+            <span>BALLS FACED</span>
+            <strong id="res-timed-balls">0</strong>
           </div>
         </div>
 

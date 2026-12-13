@@ -1,3 +1,5 @@
+import { audio } from './audioManager.js';
+
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const RUN_STICKERS = {
@@ -11,23 +13,28 @@ export function animateCoinFlip({ coinResult, reducedMotion }) {
     const coinEl = document.getElementById('toss-coin-3d');
     const glowEl = document.getElementById('toss-glow');
 
-    glowEl.hidden = true;
-    glowEl.classList.remove('is-active');
+    if (glowEl) {
+      glowEl.hidden = true;
+      glowEl.classList.remove('is-active');
+    }
 
     const spins = reducedMotion ? 1 : 5;
     const finalAngle = spins * 360 + (coinResult === 'tails' ? 180 : 0);
     const duration = reducedMotion ? 0.35 : 1.35;
 
-    if (window.gsap) {
+    const finishFlip = () => {
+      if (glowEl) {
+        glowEl.hidden = false;
+        glowEl.classList.add('is-active');
+      }
+      audio.playSfx(coinResult === 'tails' ? 'tails' : 'heads');
+      resolve();
+    };
+
+    if (window.gsap && coinEl) {
       gsap.killTweensOf(coinEl);
       gsap.set(coinEl, { rotateY: 0, scale: 1 });
-      const tl = gsap.timeline({
-        onComplete: () => {
-          glowEl.hidden = false;
-          glowEl.classList.add('is-active');
-          resolve();
-        },
-      });
+      const tl = gsap.timeline({ onComplete: finishFlip });
 
       tl.to(coinEl, {
         rotateY: finalAngle,
@@ -39,19 +46,24 @@ export function animateCoinFlip({ coinResult, reducedMotion }) {
         duration: duration * 0.35,
         ease: 'bounce.out',
       });
-    } else {
+    } else if (coinEl) {
       coinEl.style.transition = `transform ${duration}s cubic-bezier(0.2, 0.8, 0.2, 1)`;
       coinEl.style.transform = `rotateY(${finalAngle}deg)`;
-      setTimeout(() => {
-        glowEl.hidden = false;
-        glowEl.classList.add('is-active');
-        resolve();
-      }, duration * 1000);
+      setTimeout(finishFlip, duration * 1000);
+    } else {
+      finishFlip();
     }
   });
 }
 
-export async function playHandReveal({ playerPick, cpuPick, reducedMotion }) {
+export async function playHandReveal({
+  playerPick,
+  cpuPick,
+  isOut,
+  runs,
+  reducedMotion,
+  fastReveal = false,
+}) {
   const playerImg = document.getElementById('img-hand-player');
   const cpuImg = document.getElementById('img-hand-cpu');
   const playerBox = document.getElementById('player-hand-box');
@@ -73,17 +85,30 @@ export async function playHandReveal({ playerPick, cpuPick, reducedMotion }) {
     cpuBox.classList.add('hand-bobbing');
   }
 
-  // "3, 2, 1, SHOW!" countdown
-  const steps = reducedMotion ? ['SHOW!'] : ['3', '2', '1', 'SHOW!'];
-  const stepDelay = reducedMotion ? 180 : 280;
-
-  callout.hidden = false;
-  for (const label of steps) {
-    callout.textContent = label;
+  if (fastReveal) {
+    // ~0.5s total fast reveal for Timed Mode (no 3, 2, 1 countdown)
+    callout.hidden = false;
+    callout.textContent = 'SHOW!';
     if (window.gsap && !reducedMotion) {
-      gsap.fromTo(callout, { scale: 1.5, opacity: 0.4 }, { scale: 1, opacity: 1, duration: 0.2, ease: 'back.out(2)' });
+      gsap.fromTo(callout, { scale: 1.35, opacity: 0.5 }, { scale: 1, opacity: 1, duration: 0.16, ease: 'back.out(2)' });
     }
-    await wait(stepDelay);
+    await wait(260);
+  } else {
+    // Standard 3, 2, 1, SHOW! countdown for Classic and Super Over
+    const steps = reducedMotion ? ['SHOW!'] : ['3', '2', '1', 'SHOW!'];
+    const stepDelay = reducedMotion ? 180 : 280;
+
+    callout.hidden = false;
+    for (const label of steps) {
+      callout.textContent = label;
+      if (label !== 'SHOW!') {
+        audio.playSfx('tick');
+      }
+      if (window.gsap && !reducedMotion) {
+        gsap.fromTo(callout, { scale: 1.5, opacity: 0.4 }, { scale: 1, opacity: 1, duration: 0.2, ease: 'back.out(2)' });
+      }
+      await wait(stepDelay);
+    }
   }
 
   playerBox.classList.remove('hand-bobbing');
@@ -96,14 +121,23 @@ export async function playHandReveal({ playerPick, cpuPick, reducedMotion }) {
   playerLabel.textContent = String(playerPick);
   cpuLabel.textContent = String(cpuPick);
 
-  // Clash inward in the middle with a spark
+  // Clash inward in the middle with spark + exact outcome sound
   spark.hidden = false;
-  if (window.gsap && !reducedMotion) {
-    gsap.fromTo(playerBox, { x: 0 }, { x: 34, duration: 0.14, yoyo: true, repeat: 1, ease: 'power2.out' });
-    gsap.fromTo(cpuBox, { x: 0 }, { x: -34, duration: 0.14, yoyo: true, repeat: 1, ease: 'power2.out' });
+  if (isOut) {
+    audio.playSfx('out');
+  } else if (runs === 6) {
+    audio.playSfx('batHit');
+    audio.playSfx('cheer');
+  } else if (runs > 0) {
+    audio.playSfx('batHit');
   }
 
-  await wait(240);
+  if (window.gsap && !reducedMotion) {
+    gsap.fromTo(playerBox, { x: 0 }, { x: 34, duration: 0.12, yoyo: true, repeat: 1, ease: 'power2.out' });
+    gsap.fromTo(cpuBox, { x: 0 }, { x: -34, duration: 0.12, yoyo: true, repeat: 1, ease: 'power2.out' });
+  }
+
+  await wait(fastReveal ? 220 : 240);
 }
 
 export function animateScoreTick(el, fromVal, toVal, reducedMotion) {

@@ -1,10 +1,12 @@
+import { audio, AUDIO_MANIFEST } from './audioManager.js';
+
 const HAND_ASSETS = [];
 for (let n = 0; n <= 6; n += 1) {
   HAND_ASSETS.push(`assets/hands/hand_blue_${n}.webp`);
   HAND_ASSETS.push(`assets/hands/hand_red_${n}.webp`);
 }
 
-const ALL_ASSETS = [
+const IMAGE_ASSETS = [
   'assets/images/stadium-bg.png',
   'assets/images/logo.png',
   'assets/images/bat-stumps.png',
@@ -45,16 +47,16 @@ export function preloadAssets({ onProgress, onComplete }) {
   }, 1500);
 
   let loadedCount = 0;
-  const total = ALL_ASSETS.length;
+  const total = IMAGE_ASSETS.length + Object.keys(AUDIO_MANIFEST).length;
   const startTime = performance.now();
   const minDisplayMs = 1500;
 
   const markLoaded = () => {
     loadedCount += 1;
-    const pct = Math.round((loadedCount / total) * 100);
+    const pct = Math.min(100, Math.round((loadedCount / total) * 100));
     onProgress(pct);
 
-    if (loadedCount === total) {
+    if (loadedCount >= total) {
       const elapsed = performance.now() - startTime;
       const waitMs = Math.max(0, minDisplayMs - elapsed);
       setTimeout(() => {
@@ -65,10 +67,12 @@ export function preloadAssets({ onProgress, onComplete }) {
     }
   };
 
-  ALL_ASSETS.forEach((src) => {
+  IMAGE_ASSETS.forEach((src) => {
     const img = new Image();
     img.onload = markLoaded;
     img.onerror = markLoaded;
     img.src = src;
   });
+
+  audio.preloadAll(markLoaded);
 }

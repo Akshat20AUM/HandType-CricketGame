@@ -1,103 +1,194 @@
 import assert from 'node:assert/strict';
 import {
-  VALID_NUMBERS,
-  getComputerPick,
-  resolveToss,
-  resolveBall,
+  GAME_MODES,
   createMatchState,
   playBall,
-  getMatchResult,
+  tickTimedClock,
+  finishTimedMatch,
 } from '../js/gameLogic.js';
 
-// 1. Test RNG bounds (0 to 6 inclusive)
-for (let i = 0; i < 500; i++) {
-  const pick = getComputerPick();
-  assert.ok(VALID_NUMBERS.includes(pick), `Expected pick in 0..6, got ${pick}`);
+function runTest(name, fn) {
+  try {
+    fn();
+    console.log(`PASS: ${name}`);
+  } catch (err) {
+    console.error(`FAIL: ${name}`);
+    throw err;
+  }
 }
 
-// 2. Test Toss resolution
-const wonTossBat = resolveToss('heads', 'bat', () => 0.1); // < 0.5 => heads
-assert.equal(wonTossBat.winner, 'player');
-assert.equal(wonTossBat.playerInitialRole, 'batting');
+// 1. Timed mode: Timer reaching zero ends the innings and builds score summary
+runTest('Timed mode ends when the 60s timer reaches zero', () => {
+  let state = createMatchState('batting', GAME_MODES.TIMED);
+  assert.equal(state.timeLeft, 60);
+  assert.equal(state.wicketsLeft, 3);
 
-let calls = 0;
-const cpuBatsRng = () => (calls++ === 0 ? 0.8 : 0.1);
-const lostTossCpuBats = resolveToss('heads', 'bat', cpuBatsRng);
-assert.equal(lostTossCpuBats.winner, 'cpu');
-assert.equal(lostTossCpuBats.playerInitialRole, 'bowling');
+  // Score 6 runs on ball 1
+  let turn = playBall(state, 6, 2);
+  state = turn.state;
+  assert.equal(state.playerScore, 6);
+  assert.equal(state.balls[0].mode, GAME_MODES.TIMED);
+  assert.equal(turn.inningsEnded, false);
 
-// 3. Test Matching-Numbers Rule (including 0 === 0)
-for (const num of VALID_NUMBERS) {
-  const outBall = resolveBall({
-    ballNumber: 1,
-    playerPick: num,
-    cpuPick: num,
-    playerRole: 'batting',
-  });
-  assert.equal(outBall.isOut, true, `Matching ${num} vs ${num} must be OUT`);
-  assert.equal(outBall.runs, 0, 'OUT delivery must award 0 runs');
-}
+  // Advance clock 60 seconds
+  const ticked = tickTimedClock(state, 60);
+  assert.equal(ticked.timeExpired, true);
+  assert.equal(ticked.state.timeLeft, 0);
 
-// 4. Test Non-Matching Scoring & Ball Record Fields
-const scoringBall = resolveBall({
-  ballNumber: 3,
-  playerPick: 6,
-  cpuPick: 2,
-  playerRole: 'batting',
-});
-assert.deepEqual(scoringBall, {
-  ballNumber: 3,
-  playerPick: 6,
-  cpuPick: 2,
-  runs: 6,
-  isOut: false,
-  playerRole: 'batting',
+  // Simulate completing an active ball reveal right as timer expires
+  turn = playBall(ticked.state, 4, 1);
+  assert.equal(turn.inningsEnded, true);
+  assert.equal(turn.state.isMatchOver, true);
+  assert.equal(turn.matchResult.status, 'timed_complete');
+  assert.equal(turn.matchResult.playerScore, 10);
+  assert.equal(turn.matchResult.ballsFaced, 2);
+  assert.equal(turn.matchResult.wicketsLost, 0);
 });
 
-// 5. Test Full Match: 1st Innings Target Setting + 2nd Innings Successful Chase
-let state = createMatchState('batting');
+// 2. Timed mode: Third wicket ends the innings
+runTest('Timed mode ends when the third wicket falls', () => {
+  let state = createMatchState('batting', GAME_MODES.TIMED);
 
-// Innings 1: Player scores 4 + 6 = 10, then gets out on 0 vs 0
-({ state } = playBall(state, 4, 1));
-({ state } = playBall(state, 6, 3));
-const innings1End = playBall(state, 0, 0);
-state = innings1End.state;
+  // 1st wicket (does not end innings)
+  let turn = playBall(state, 3, 3);
+  state = turn.state;
+  assert.equal(state.wicketsLost, 1);
+  assert.equal(state.wicketsLeft, 2);
+  assert.equal(turn.inningsEnded, false);
 
-assert.equal(innings1End.inningsEnded, true);
-assert.equal(state.playerScore, 10);
-assert.equal(state.target, 11);
-assert.equal(state.innings, 2);
-assert.equal(state.playerRole, 'bowling');
+  // 2nd wicket (does not end innings)
+  turn = playBall(state, 5, 5);
+  state = turn.state;
+  assert.equal(state.wicketsLost, 2);
+  assert.equal(state.wicketsLeft, 1);
+  assert.equal(turn.inningsEnded, false);
 
-// Innings 2: CPU chases 11 -> scores 6 + 6 = 12 (passes target without getting out)
-({ state } = playBall(state, 2, 6));
-const chaseWin = playBall(state, 1, 6);
-state = chaseWin.state;
+  // 3rd wicket (ends Timed innings immediately)
+  turn = playBall(state, 0, 0);
+  assert.equal(turn.state.wicketsLost, 3);
+  assert.equal(turn.state.wicketsLeft, 0);
+  assert.equal(turn.inningsEnded, true);
+  assert.equal(turn.state.isMatchOver, true);
+  assert.equal(turn.matchResult.wicketsLost, 3);
+});
 
-assert.equal(chaseWin.inningsEnded, true);
-assert.equal(state.isMatchOver, true);
-assert.equal(state.cpuScore, 12);
-assert.equal(chaseWin.matchResult.status, 'lost');
-assert.equal(chaseWin.matchResult.winner, 'cpu');
+// 3. Super Over: Six-ball limit ends the innings
+runTest('Super Over ends an innings after 6 balls', () => {
+  let state = createMatchState('batting', GAME_MODES.SUPER_OVER);
+  assert.equal(state.ballsLeft, 6);
+  assert.equal(state.wicketsLeft, 2);
 
-// 6. Test Defending a Target (Chaser gets OUT before reaching target)
-let defendState = createMatchState('batting');
-({ state: defendState } = playBall(defendState, 5, 2)); // Player: 5
-({ state: defendState } = playBall(defendState, 3, 3)); // Player OUT -> Target: 6
-const defendWin = playBall(defendState, 4, 4); // CPU OUT on 0 -> Player wins by 5 runs
+  for (let i = 0; i < 5; i += 1) {
+    const turn = playBall(state, 2, 1);
+    state = turn.state;
+    assert.equal(turn.inningsEnded, false);
+    assert.equal(state.ballsLeft, 5 - i);
+    assert.equal(state.balls[i].mode, GAME_MODES.SUPER_OVER);
+  }
 
-assert.equal(defendWin.state.isMatchOver, true);
-assert.equal(defendWin.matchResult.status, 'won');
-assert.equal(defendWin.matchResult.margin, 'Player won by 5 runs');
+  // 6th ball ends 1st innings and sets target (6 * 2 + 1 = 13)
+  const finalBall = playBall(state, 2, 1);
+  assert.equal(finalBall.inningsEnded, true);
+  assert.equal(finalBall.state.innings, 2);
+  assert.equal(finalBall.state.target, 13);
+  assert.equal(finalBall.state.ballsLeft, 6);
+  assert.equal(finalBall.state.wicketsLeft, 2);
+});
 
-// 7. Test Tied Match
-let tieState = createMatchState('batting');
-({ state: tieState } = playBall(tieState, 4, 1)); // Player: 4
-({ state: tieState } = playBall(tieState, 2, 2)); // Player OUT -> Target: 5
-({ state: tieState } = playBall(tieState, 1, 4)); // CPU: 4 (scores tied)
-const tieEnd = playBall(tieState, 5, 5); // CPU OUT at 4
+// 4. Super Over: Second wicket ends the innings
+runTest('Super Over ends an innings when the second wicket falls', () => {
+  let state = createMatchState('batting', GAME_MODES.SUPER_OVER);
 
-assert.equal(tieEnd.matchResult.status, 'tied');
-assert.equal(getMatchResult(tieEnd.state).winner, 'none');
+  // Score 4, then lose 1st wicket
+  state = playBall(state, 4, 1).state;
+  let turn = playBall(state, 2, 2);
+  state = turn.state;
+  assert.equal(state.wicketsLost, 1);
+  assert.equal(state.wicketsLeft, 1);
+  assert.equal(turn.inningsEnded, false);
 
-console.log('All HandType Cricket gameLogic tests passed!');
+  // Lose 2nd wicket -> 1st innings ends after 3 balls, target = 5
+  turn = playBall(state, 6, 6);
+  assert.equal(turn.inningsEnded, true);
+  assert.equal(turn.state.innings, 2);
+  assert.equal(turn.state.target, 5);
+});
+
+// 5. Super Over: Chase finishes early as soon as target is beaten
+runTest('Super Over 2nd innings chase finishes early when target is beaten', () => {
+  let state = createMatchState('bowling', GAME_MODES.SUPER_OVER);
+
+  // CPU bats 1st innings and scores 8 runs in 6 balls (target = 9)
+  state = playBall(state, 1, 4).state;
+  state = playBall(state, 1, 4).state;
+  state = playBall(state, 1, 0).state;
+  state = playBall(state, 1, 0).state;
+  state = playBall(state, 1, 0).state;
+  const endFirst = playBall(state, 1, 0);
+  state = endFirst.state;
+  assert.equal(state.target, 9);
+  assert.equal(state.playerRole, 'batting');
+
+  // Player chases 9 in just 2 balls (6 + 4 = 10 >= 9) with 4 balls still left
+  state = playBall(state, 6, 2).state;
+  const winningBall = playBall(state, 4, 1);
+  assert.equal(winningBall.inningsEnded, true);
+  assert.equal(winningBall.state.isMatchOver, true);
+  assert.equal(winningBall.state.ballsLeft, 4);
+  assert.equal(winningBall.matchResult.status, 'won');
+});
+
+// 6. Super Over: Level score results in a Draw
+runTest('Super Over produces a Draw when both teams finish on the same score', () => {
+  let state = createMatchState('batting', GAME_MODES.SUPER_OVER);
+
+  // Player scores 6 runs in 1st innings (target = 7)
+  state = playBall(state, 6, 1).state;
+  for (let i = 0; i < 5; i += 1) {
+    state = playBall(state, 0, 2).state;
+  }
+  assert.equal(state.target, 7);
+
+  // CPU scores 6 runs in 2nd innings and loses 2nd wicket on ball 2
+  state = playBall(state, 1, 6).state;
+  state = playBall(state, 3, 3).state;
+  const tiedBall = playBall(state, 4, 4);
+
+  assert.equal(tiedBall.inningsEnded, true);
+  assert.equal(tiedBall.state.isMatchOver, true);
+  assert.equal(tiedBall.matchResult.status, 'draw');
+  assert.equal(tiedBall.matchResult.playerScore, 6);
+  assert.equal(tiedBall.matchResult.cpuScore, 6);
+});
+
+// 7. Classic mode remains unchanged (1 wicket per innings, no ball cap, 2-innings chase)
+runTest('Classic mode rules remain unchanged', () => {
+  let state = createMatchState('batting');
+  assert.equal(state.mode, GAME_MODES.CLASSIC);
+  assert.equal(state.maxWickets, 1);
+  assert.equal(state.ballsLeft, null);
+
+  // Play 8 balls without getting out (proving no 6-ball cap in Classic)
+  for (let i = 0; i < 8; i += 1) {
+    const turn = playBall(state, 1, 2);
+    state = turn.state;
+    assert.equal(turn.inningsEnded, false);
+    assert.equal(state.balls[i].mode, GAME_MODES.CLASSIC);
+  }
+  assert.equal(state.playerScore, 8);
+
+  // Single wicket ends 1st innings (target = 9)
+  const outTurn = playBall(state, 4, 4);
+  assert.equal(outTurn.inningsEnded, true);
+  assert.equal(outTurn.state.innings, 2);
+  assert.equal(outTurn.state.target, 9);
+
+  // CPU chases 9 in 2nd innings -> CPU wins
+  state = playBall(outTurn.state, 1, 6).state;
+  const cpuWinTurn = playBall(state, 1, 4);
+  assert.equal(cpuWinTurn.inningsEnded, true);
+  assert.equal(cpuWinTurn.state.isMatchOver, true);
+  assert.equal(cpuWinTurn.matchResult.status, 'lost');
+});
+
+console.log('All Part 5A gameLogic tests passed!');
