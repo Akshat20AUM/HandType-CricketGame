@@ -10,6 +10,9 @@
   <link rel="stylesheet" href="css/reset.css" />
   <link rel="stylesheet" href="css/ui-kit.css" />
   <link rel="stylesheet" href="css/screens.css" />
+  <link rel="stylesheet" href="css/effects.css" />
+  <!-- Pinned GSAP 3.12.5 from cdnjs for smooth reveal timelines & score counters -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
 </head>
 <body>
   <!-- Portrait Orientation Guard -->
@@ -21,12 +24,22 @@
     </div>
   </div>
 
-  <!-- Main 16:9 Responsive Stage -->
+  <!-- Main Responsive Landscape Stage -->
   <main id="stage">
-    <!-- Shared Stadium Background & Corner Props -->
+    <!-- Shared Stadium Backdrop & Decorative Props -->
     <div class="stadium-backdrop" aria-hidden="true"></div>
     <img src="assets/images/bat-stumps.png" alt="" class="prop-bat-stumps" id="prop-bat" />
     <img src="assets/images/ball.png" alt="" class="prop-ball" id="prop-ball" />
+
+    <!-- Full-stage VFX layers (Red Out Flash, Out Banner, Run Stickers & Confetti) -->
+    <div id="fx-red-flash" class="fx-red-flash" aria-hidden="true"></div>
+    <div id="fx-confetti-layer" class="fx-confetti-layer" aria-hidden="true"></div>
+    <div id="fx-out-overlay" class="fx-out-overlay" hidden aria-hidden="true">
+      <img src="assets/banners/out.webp" alt="OUT!" class="fx-out-banner" />
+    </div>
+    <div id="fx-run-overlay" class="fx-out-overlay" hidden aria-hidden="true">
+      <img id="fx-run-img" src="assets/banners/four_runs.webp" alt="Run Callout" class="fx-out-banner" />
+    </div>
 
     <!-- =========================================================
          SCREEN 1: START SCREEN
@@ -92,9 +105,7 @@
       </button>
 
       <div class="ribbon-header ribbon-gold-red">
-        <span class="spark-left" aria-hidden="true"></span>
         <h1>OPTIONS</h1>
-        <span class="spark-right" aria-hidden="true"></span>
       </div>
 
       <nav class="menu-stack">
@@ -122,7 +133,7 @@
     </section>
 
     <!-- =========================================================
-         POPUP OVERLAY: SELECT MODE (Overlaps Menu)
+         POPUP OVERLAY: SELECT MODE
          ========================================================= -->
     <div id="modal-select-mode" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="modal-mode-title">
       <div class="cream-panel mode-panel">
@@ -160,7 +171,7 @@
     </div>
 
     <!-- =========================================================
-         POPUP OVERLAY: HOW TO PLAY / HISTORY (Clean Cream Modals)
+         POPUP OVERLAY: INFO / RULES / HISTORY
          ========================================================= -->
     <div id="modal-info" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="modal-info-title">
       <div class="cream-panel info-panel">
@@ -173,7 +184,7 @@
     </div>
 
     <!-- =========================================================
-         SCREEN 4: SETTINGS SCREEN
+         SCREEN 4: SETTINGS SCREEN (Includes Reduced Motion)
          ========================================================= -->
     <section id="screen-settings" class="screen" hidden aria-label="Settings Screen">
       <button id="btn-settings-back" type="button" class="round-btn round-blue top-left-back" aria-label="Back">
@@ -182,9 +193,7 @@
 
       <div class="cream-panel settings-panel">
         <div class="panel-header-tab blue-tab">
-          <span class="spark-left" aria-hidden="true"></span>
           <h2>SETTINGS</h2>
-          <span class="spark-right" aria-hidden="true"></span>
         </div>
 
         <div class="settings-rows">
@@ -193,7 +202,7 @@
             <div class="round-btn round-blue setting-badge" aria-hidden="true">🎵</div>
             <label for="slider-music" class="setting-label">Music Volume</label>
             <span class="speaker-mini" aria-hidden="true">🔊</span>
-            <input id="slider-music" type="range" min="0" max="100" value="70" class="arcade-slider slider-green" />
+            <input id="slider-music" type="range" min="0" max="100" value="70" class="arcade-slider" />
             <span id="val-music" class="setting-percent">70%</span>
           </div>
 
@@ -202,20 +211,31 @@
             <div class="round-btn round-purple setting-badge" aria-hidden="true">📢</div>
             <label for="slider-sfx" class="setting-label">SFX Volume</label>
             <span class="speaker-mini" aria-hidden="true">🔊</span>
-            <input id="slider-sfx" type="range" min="0" max="100" value="70" class="arcade-slider slider-blue" />
+            <input id="slider-sfx" type="range" min="0" max="100" value="70" class="arcade-slider" />
             <span id="val-sfx" class="setting-percent">70%</span>
           </div>
 
           <hr class="cream-divider" />
 
-          <!-- Mute All Sounds -->
-          <div class="setting-item setting-mute-row">
-            <div class="round-btn round-slate setting-badge" aria-hidden="true">🔇</div>
-            <span id="mute-label" class="setting-label">Mute All Sounds</span>
-            <button id="toggle-mute" type="button" role="switch" aria-checked="false" aria-labelledby="mute-label" class="arcade-toggle">
-              <span class="toggle-knob"></span>
-              <span class="toggle-text">OFF</span>
-            </button>
+          <!-- Mute All Sounds & Reduced Motion -->
+          <div class="toggles-grid">
+            <div class="toggle-pair">
+              <div class="round-btn round-slate setting-badge" aria-hidden="true">🔇</div>
+              <span id="mute-label" class="setting-label">Mute All</span>
+              <button id="toggle-mute" type="button" role="switch" aria-checked="false" aria-labelledby="mute-label" class="arcade-toggle">
+                <span class="toggle-knob"></span>
+                <span class="toggle-text">OFF</span>
+              </button>
+            </div>
+
+            <div class="toggle-pair">
+              <div class="round-btn round-cyan setting-badge" aria-hidden="true">🎞️</div>
+              <span id="motion-label" class="setting-label">Reduced Motion</span>
+              <button id="toggle-motion" type="button" role="switch" aria-checked="false" aria-labelledby="motion-label" class="arcade-toggle">
+                <span class="toggle-knob"></span>
+                <span class="toggle-text">OFF</span>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -231,81 +251,174 @@
     </section>
 
     <!-- =========================================================
-         SCREEN 5: PLAYABLE CLASSIC MATCH SCREEN (Connected to gameLogic.js)
+         SCREEN 5: TOSS SCREEN (3D Coin Flip, Glow Burst & Bat/Bowl)
          ========================================================= -->
-    <section id="screen-game" class="screen" hidden aria-label="Match Arena">
-      <button id="btn-game-exit" type="button" class="round-btn round-blue top-left-back" aria-label="Exit to Menu">
+    <section id="screen-toss" class="screen" hidden aria-label="Coin Toss Screen">
+      <button id="btn-toss-back" type="button" class="round-btn round-blue top-left-back" aria-label="Back to Options">
         <svg viewBox="0 0 24 24" class="icon-svg"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
       </button>
 
-      <div class="cream-panel game-panel">
-        <!-- Toss View -->
-        <div id="view-toss">
-          <div class="panel-header-tab blue-tab"><h2>COIN TOSS</h2></div>
-          <p id="toss-prompt" class="game-subtext">Call Heads or Tails!</p>
-          <div id="toss-call-buttons" class="button-row">
-            <button data-toss="heads" type="button" class="arcade-pill pill-gold">Heads</button>
-            <button data-toss="tails" type="button" class="arcade-pill pill-blue">Tails</button>
+      <!-- Enlarged Toss Ribbon Header -->
+      <div class="toss-ribbon-wrap">
+        <img src="assets/toss/ribbon_toss.webp" alt="Coin Toss" class="toss-ribbon-img" />
+      </div>
+
+      <!-- 3D Flipping Coin + Glow Burst Behind Coin -->
+      <div class="coin-stage">
+        <div class="coin-fx-backdrop" aria-hidden="true">
+          <img src="assets/toss/glow_burst.webp" alt="" id="toss-glow" class="toss-glow" hidden />
+        </div>
+
+        <div class="coin-perspective">
+          <div id="toss-coin-3d" class="coin-3d">
+            <img src="assets/toss/coin_heads.webp" alt="Heads Coin" class="coin-face coin-front" />
+            <img src="assets/toss/coin_tails.webp" alt="Tails Coin" class="coin-face coin-back" />
           </div>
-          <div id="toss-outcome-box" hidden>
-            <p id="toss-result-text" class="game-subtext"></p>
-            <div id="toss-choice-buttons" class="button-row" hidden>
-              <button data-role="bat" type="button" class="arcade-pill pill-green">Bat First</button>
-              <button data-role="bowl" type="button" class="arcade-pill pill-blue">Bowl First</button>
-            </div>
-            <button id="btn-start-innings" type="button" class="arcade-pill pill-green" hidden>Start Innings</button>
+        </div>
+      </div>
+
+      <!-- Bottom Toss Prompt Pill + Action Buttons -->
+      <div class="toss-bottom-dock">
+        <div class="toss-msg-pill">
+          <p id="toss-message-text" class="toss-panel-text">Call Heads or Tails!</p>
+        </div>
+
+        <div class="toss-actions">
+          <div id="toss-call-group" class="toss-img-btn-row">
+            <button id="btn-call-heads" data-call="heads" type="button" class="img-action-btn" aria-label="Call Heads">
+              <img src="assets/toss/btn_heads.webp" alt="Heads" />
+            </button>
+            <button id="btn-call-tails" data-call="tails" type="button" class="img-action-btn" aria-label="Call Tails">
+              <img src="assets/toss/btn_tails.webp" alt="Tails" />
+            </button>
+          </div>
+
+          <div id="toss-choice-group" class="toss-css-btn-row" hidden>
+            <button id="btn-choose-bat" data-role="batting" type="button" class="arcade-pill pill-green pill-lg">
+              🏏 BAT FIRST
+            </button>
+            <button id="btn-choose-bowl" data-role="bowling" type="button" class="arcade-pill pill-green pill-lg">
+              ⚾ BOWL FIRST
+            </button>
+          </div>
+
+          <button id="btn-cpu-proceed" type="button" class="arcade-pill pill-gold pill-lg" hidden>
+            START INNINGS ›
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         SCREEN 6: MAIN GAME ARENA (Hands Clash + 3-2-1-Show Reveal)
+         ========================================================= -->
+    <section id="screen-game" class="screen" hidden aria-label="Match Arena">
+      <button id="btn-game-exit" type="button" class="round-btn round-blue top-left-back" aria-label="Exit to Options">
+        <svg viewBox="0 0 24 24" class="icon-svg"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
+      </button>
+
+      <!-- Top Scoreboard HUD -->
+      <header class="arena-hud">
+        <div class="hud-pill pill-innings">
+          <span id="hud-innings">1st Innings</span> • <strong id="hud-role">Batting</strong>
+        </div>
+
+        <div class="hud-pill pill-main-score">
+          <span>SCORE</span>
+          <strong id="hud-score" class="score-counter">0</strong>
+        </div>
+
+        <div id="hud-target-pill" class="hud-pill pill-target" hidden>
+          <span>TARGET</span>
+          <strong id="hud-target">0</strong>
+        </div>
+
+        <div class="hud-pill pill-balls">
+          <span>BALLS</span>
+          <strong id="hud-balls">0</strong>
+        </div>
+      </header>
+
+      <!-- Center Hand Clash Arena -->
+      <div class="arena-stage">
+        <!-- Player Hand (Left - Blue) -->
+        <div id="player-hand-box" class="hand-contender hand-left">
+          <img id="img-hand-player" src="assets/hands/hand_blue_0.webp" alt="Your hand" class="hand-sprite" />
+          <div class="hand-tag tag-blue">
+            <span>YOU</span>
+            <strong id="label-pick-player">-</strong>
           </div>
         </div>
 
-        <!-- Active Innings View -->
-        <div id="view-match" hidden>
-          <div class="hud-strip">
-            <span id="hud-innings" class="hud-chip">1st Innings</span>
-            <span id="hud-role" class="hud-chip">Batting</span>
-            <span class="hud-chip">Score: <strong id="hud-score">0</strong></span>
-            <span id="hud-target-box" class="hud-chip" hidden>Target: <strong id="hud-target">--</strong></span>
-            <span class="hud-chip">Balls: <strong id="hud-balls">0</strong></span>
-          </div>
-
-          <div class="clash-arena">
-            <div class="clash-card blue-corner">
-              <span>YOU</span>
-              <strong id="reveal-player">-</strong>
-            </div>
-            <div class="clash-vs">VS</div>
-            <div class="clash-card red-corner">
-              <span>CPU</span>
-              <strong id="reveal-cpu">-</strong>
-            </div>
-          </div>
-
-          <p id="status-message" class="status-pill">Pick 0–6 or use your keyboard!</p>
-
-          <div id="number-pad" class="arcade-numpad">
-            <button data-num="0" type="button" class="num-key">0</button>
-            <button data-num="1" type="button" class="num-key">1</button>
-            <button data-num="2" type="button" class="num-key">2</button>
-            <button data-num="3" type="button" class="num-key">3</button>
-            <button data-num="4" type="button" class="num-key">4</button>
-            <button data-num="5" type="button" class="num-key">5</button>
-            <button data-num="6" type="button" class="num-key">6</button>
-          </div>
-
-          <button id="btn-next-innings" type="button" class="arcade-pill pill-green" hidden>Start 2nd Innings</button>
+        <!-- Central Countdown & Impact Spark -->
+        <div class="arena-center-fx">
+          <div id="countdown-callout" class="countdown-text" hidden>3</div>
+          <div id="clash-spark" class="clash-spark" hidden aria-hidden="true"></div>
         </div>
 
-        <!-- Result View -->
-        <div id="view-result" hidden>
-          <div class="panel-header-tab blue-tab"><h2 id="result-title">MATCH OVER</h2></div>
-          <p id="result-margin" class="result-headline"></p>
-          <div class="result-scores">
-            <span>You: <strong id="final-player-score">0</strong></span>
-            <span>CPU: <strong id="final-cpu-score">0</strong></span>
+        <!-- CPU Hand (Right - Red) -->
+        <div id="cpu-hand-box" class="hand-contender hand-right">
+          <img id="img-hand-cpu" src="assets/hands/hand_red_0.webp" alt="CPU hand" class="hand-sprite" />
+          <div class="hand-tag tag-red">
+            <span>CPU</span>
+            <strong id="label-pick-cpu">-</strong>
           </div>
-          <div class="button-row">
-            <button id="btn-play-again" type="button" class="arcade-pill pill-green">Play Again</button>
-            <button id="btn-result-menu" type="button" class="arcade-pill pill-blue">Options</button>
+        </div>
+      </div>
+
+      <!-- Commentary Banner + 0-6 Glossy Number Controls -->
+      <div class="arena-controls">
+        <div id="arena-status-banner" class="arena-status">Pick a number (0–6) to play!</div>
+
+        <div id="number-pad" class="glossy-numpad" role="group" aria-label="Choose number 0 to 6">
+          <button data-num="0" type="button" class="arcade-num-btn">0</button>
+          <button data-num="1" type="button" class="arcade-num-btn">1</button>
+          <button data-num="2" type="button" class="arcade-num-btn">2</button>
+          <button data-num="3" type="button" class="arcade-num-btn">3</button>
+          <button data-num="4" type="button" class="arcade-num-btn">4</button>
+          <button data-num="5" type="button" class="arcade-num-btn">5</button>
+          <button data-num="6" type="button" class="arcade-num-btn">6</button>
+        </div>
+
+        <button id="btn-next-innings" type="button" class="arcade-pill pill-green pill-lg" hidden>
+          START 2ND INNINGS ›
+        </button>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         SCREEN 7: RESULT SCREEN (You Won / CPU Won / CSS Draw Banner)
+         ========================================================= -->
+    <section id="screen-result" class="screen" hidden aria-label="Match Result Screen">
+      <div class="result-banner-wrap">
+        <img id="img-result-banner" src="assets/banners/you_won.webp" alt="Match Result" class="result-banner-img" />
+        <!-- CSS Draw Banner (Shown only on a tied match) -->
+        <div id="css-draw-banner" class="css-draw-banner" hidden>
+          <span>MATCH TIED!</span>
+        </div>
+      </div>
+
+      <div class="cream-panel result-card">
+        <p id="result-margin-text" class="result-margin">You won by 12 runs!</p>
+
+        <div class="result-score-grid">
+          <div class="score-box box-blue">
+            <span>YOUR SCORE</span>
+            <strong id="res-player-score">0</strong>
           </div>
+          <div class="score-box box-red">
+            <span>CPU SCORE</span>
+            <strong id="res-cpu-score">0</strong>
+          </div>
+        </div>
+
+        <div class="result-btn-row">
+          <button id="btn-play-again" type="button" class="arcade-pill pill-green pill-lg">
+            ↻ PLAY AGAIN
+          </button>
+          <button id="btn-result-menu" type="button" class="arcade-pill pill-blue pill-lg">
+            ☰ MENU
+          </button>
         </div>
       </div>
     </section>

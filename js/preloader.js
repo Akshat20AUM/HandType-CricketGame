@@ -1,9 +1,28 @@
-const IMAGE_ASSETS = [
+const HAND_ASSETS = [];
+for (let n = 0; n <= 6; n += 1) {
+  HAND_ASSETS.push(`assets/hands/hand_blue_${n}.webp`);
+  HAND_ASSETS.push(`assets/hands/hand_red_${n}.webp`);
+}
+
+const ALL_ASSETS = [
   'assets/images/stadium-bg.png',
   'assets/images/logo.png',
   'assets/images/bat-stumps.png',
   'assets/images/ball.png',
   'assets/images/hands-clash.png',
+  'assets/banners/you_won.webp',
+  'assets/banners/cpu_won.webp',
+  'assets/banners/out.webp',
+  'assets/banners/dot_ball.webp',
+  'assets/banners/four_runs.webp',
+  'assets/banners/six_runs.webp',
+  'assets/toss/coin_heads.webp',
+  'assets/toss/coin_tails.webp',
+  'assets/toss/btn_heads.webp',
+  'assets/toss/btn_tails.webp',
+  'assets/toss/ribbon_toss.webp',
+  'assets/toss/glow_burst.webp',
+  ...HAND_ASSETS,
 ];
 
 const GAME_TIPS = [
@@ -23,33 +42,33 @@ export function preloadAssets({ onProgress, onComplete }) {
     if (tipEl) {
       tipEl.innerHTML = `<strong>Tip:</strong> ${GAME_TIPS[tipIndex]}`;
     }
-  }, 1600);
+  }, 1500);
 
   let loadedCount = 0;
-  const total = IMAGE_ASSETS.length;
+  const total = ALL_ASSETS.length;
   const startTime = performance.now();
-  const minDisplayMs = 1800; // Ensures the player can read the tip & see the bar fill smoothly
+  const minDisplayMs = 1500;
 
-  const handleAssetDone = () => {
+  const markLoaded = () => {
     loadedCount += 1;
-    const rawPercent = Math.round((loadedCount / total) * 100);
-    onProgress(rawPercent);
+    const pct = Math.round((loadedCount / total) * 100);
+    onProgress(pct);
 
     if (loadedCount === total) {
       const elapsed = performance.now() - startTime;
-      const remaining = Math.max(0, minDisplayMs - elapsed);
+      const waitMs = Math.max(0, minDisplayMs - elapsed);
       setTimeout(() => {
         clearInterval(tipTimer);
         onProgress(100);
-        setTimeout(onComplete, 250);
-      }, remaining);
+        setTimeout(onComplete, 200);
+      }, waitMs);
     }
   };
 
-  IMAGE_ASSETS.forEach((src) => {
+  ALL_ASSETS.forEach((src) => {
     const img = new Image();
-    img.onload = handleAssetDone;
-    img.onerror = handleAssetDone; // Never stall the loading screen if a filename differs
+    img.onload = markLoaded;
+    img.onerror = markLoaded;
     img.src = src;
   });
 }

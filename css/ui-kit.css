@@ -14,7 +14,7 @@
 }
 
 /* =========================================================
-   GLOSSY PILL BUTTONS (TAP TO PLAY, RESET, APPLY)
+   GLOSSY PILL BUTTONS (TAP TO PLAY, BAT/BOWL, PLAY AGAIN, MENU)
    ========================================================= */
 .arcade-pill {
   position: relative;
@@ -29,10 +29,9 @@
   padding: 0.65rem 1.75rem;
   font-size: clamp(1rem, 2vw, 1.35rem);
   text-shadow: 0 2px 0 rgba(0, 0, 0, 0.45);
-  transition: transform 0.12s ease, filter 0.12s ease;
+  transition: transform 0.12s ease, filter 0.12s ease, box-shadow 0.12s ease;
 }
 
-/* Top glossy highlight */
 .arcade-pill::before {
   content: '';
   position: absolute;
@@ -46,12 +45,17 @@
 }
 
 .arcade-pill:hover:not(:disabled) {
-  filter: brightness(1.06);
+  filter: brightness(1.07);
   transform: translateY(-2px);
 }
 
 .arcade-pill:active:not(:disabled) {
   transform: translateY(3px);
+}
+
+.pill-lg {
+  padding: 0.75rem 2.2rem;
+  font-size: clamp(1.1rem, 2.2vw, 1.5rem);
 }
 
 .pill-xl {
@@ -76,7 +80,82 @@
 }
 
 /* =========================================================
-   ROUND ICON BUTTONS (SETTINGS, TROPHY, BOOK, BACK, CLOSE)
+   GLOSSY 0–6 NUMBER BUTTONS (PRESS & GLOW EFFECTS)
+   ========================================================= */
+.arcade-num-btn {
+  position: relative;
+  font-family: 'Fredoka', sans-serif;
+  font-weight: 700;
+  font-size: clamp(1.3rem, 2.8vw, 1.9rem);
+  color: #ffffff;
+  padding: clamp(0.45rem, 1.3vh, 0.75rem) 0;
+  border-radius: 18px;
+  border: 3px solid #ffffff;
+  background: linear-gradient(180deg, #2cb5ff 0%, #0972d4 100%);
+  box-shadow: 0 5px 0 #073f78, 0 8px 14px rgba(0, 0, 0, 0.35);
+  text-shadow: 0 2px 0 #06356e;
+  transition: transform 0.1s ease, box-shadow 0.12s ease, filter 0.12s ease;
+}
+
+.arcade-num-btn::before {
+  content: '';
+  position: absolute;
+  top: 4px;
+  left: 14%;
+  right: 14%;
+  height: 32%;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.45);
+  pointer-events: none;
+}
+
+.arcade-num-btn:hover:not(:disabled) {
+  transform: translateY(-3px) scale(1.04);
+  background: linear-gradient(180deg, #3be84e 0%, #0da629 100%);
+  box-shadow: 0 0 16px rgba(59, 232, 78, 0.85), 0 6px 0 #075916;
+}
+
+.arcade-num-btn:active:not(:disabled),
+.arcade-num-btn.is-pressed {
+  transform: translateY(4px) scale(0.96);
+  background: linear-gradient(180deg, #ffe033 0%, #f59700 100%);
+  box-shadow: 0 0 20px rgba(255, 224, 51, 0.95), 0 2px 0 #8a4300;
+}
+
+.arcade-num-btn:disabled {
+  opacity: 0.55;
+  filter: grayscale(0.35);
+}
+
+/* =========================================================
+   CSS-BUILT DRAW / TIED MATCH BANNER
+   ========================================================= */
+.css-draw-banner {
+  display: inline-block;
+  padding: 0.65rem 3.2rem;
+  border-radius: 24px;
+  border: 5px solid #ffffff;
+  outline: 4px solid #0b4a7d;
+  background: linear-gradient(180deg, #ffcf24 0%, #f58200 100%);
+  box-shadow: 0 8px 0 #7a3200, 0 14px 24px rgba(0, 0, 0, 0.4);
+}
+
+.css-draw-banner span {
+  font-family: 'Fredoka', sans-serif;
+  font-weight: 700;
+  font-size: clamp(2rem, 5vw, 3.4rem);
+  color: #ffffff;
+  letter-spacing: 1.5px;
+  text-shadow:
+    -2px -2px 0 #7a2e00,
+     2px -2px 0 #7a2e00,
+    -2px  2px 0 #7a2e00,
+     2px  2px 0 #7a2e00,
+     0px  4px 0 #7a2e00;
+}
+
+/* =========================================================
+   ROUND ICON BUTTONS
    ========================================================= */
 .round-btn {
   position: relative;
@@ -120,38 +199,15 @@
   filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.35));
 }
 
-.round-gold {
-  background: linear-gradient(180deg, #ffd426 0%, #f28d00 100%);
-  box-shadow: 0 4px 0 #8f4700, 0 6px 10px rgba(0, 0, 0, 0.3);
-}
-
-.round-blue {
-  background: linear-gradient(180deg, #29a8ff 0%, #0763c7 100%);
-  box-shadow: 0 4px 0 #06356e, 0 6px 10px rgba(0, 0, 0, 0.3);
-}
-
-.round-cyan {
-  background: linear-gradient(180deg, #33d6ff 0%, #088ec7 100%);
-  box-shadow: 0 4px 0 #064d73, 0 6px 10px rgba(0, 0, 0, 0.3);
-}
-
-.round-purple {
-  background: linear-gradient(180deg, #9d5cff 0%, #5b1ec7 100%);
-  box-shadow: 0 4px 0 #310c75;
-}
-
-.round-slate {
-  background: linear-gradient(180deg, #6b7c8f 0%, #3b4754 100%);
-  box-shadow: 0 4px 0 #1f262e;
-}
-
-.round-red {
-  background: linear-gradient(180deg, #ff5454 0%, #c91818 100%);
-  box-shadow: 0 4px 0 #6e0808, 0 6px 10px rgba(0, 0, 0, 0.3);
-}
+.round-gold { background: linear-gradient(180deg, #ffd426 0%, #f28d00 100%); box-shadow: 0 4px 0 #8f4700, 0 6px 10px rgba(0, 0, 0, 0.3); }
+.round-blue { background: linear-gradient(180deg, #29a8ff 0%, #0763c7 100%); box-shadow: 0 4px 0 #06356e, 0 6px 10px rgba(0, 0, 0, 0.3); }
+.round-cyan { background: linear-gradient(180deg, #33d6ff 0%, #088ec7 100%); box-shadow: 0 4px 0 #064d73, 0 6px 10px rgba(0, 0, 0, 0.3); }
+.round-purple { background: linear-gradient(180deg, #9d5cff 0%, #5b1ec7 100%); box-shadow: 0 4px 0 #310c75; }
+.round-slate { background: linear-gradient(180deg, #6b7c8f 0%, #3b4754 100%); box-shadow: 0 4px 0 #1f262e; }
+.round-red { background: linear-gradient(180deg, #ff5454 0%, #c91818 100%); box-shadow: 0 4px 0 #6e0808, 0 6px 10px rgba(0, 0, 0, 0.3); }
 
 /* =========================================================
-   CREAM CARD PANEL & BLUE HEADER TAB (SETTINGS / SELECT MODE)
+   CREAM CARD PANEL & BLUE HEADER TAB
    ========================================================= */
 .cream-panel {
   position: relative;
@@ -185,7 +241,7 @@
 }
 
 /* =========================================================
-   CUSTOM ARCADE SLIDERS & MUTE TOGGLE SWITCH
+   CUSTOM ARCADE SLIDERS & TOGGLES
    ========================================================= */
 .arcade-slider {
   -webkit-appearance: none;
@@ -223,25 +279,25 @@
 
 .arcade-toggle {
   position: relative;
-  width: 108px;
-  height: 44px;
+  width: 96px;
+  height: 40px;
   border-radius: 999px;
-  background: linear-gradient(180deg, #25d366 0%, #0e9e45 100%);
-  border: 3px solid #134e2a;
+  background: linear-gradient(180deg, #6b7c8f 0%, #44515e 100%);
+  border: 3px solid #26313d;
   display: inline-flex;
   align-items: center;
-  padding: 0 10px;
+  padding: 0 8px;
   transition: background 0.2s ease;
 }
 
 .arcade-toggle[aria-checked="true"] {
-  background: linear-gradient(180deg, #ff5959 0%, #c91d1d 100%);
-  border-color: #630c0c;
+  background: linear-gradient(180deg, #25d366 0%, #0e9e45 100%);
+  border-color: #134e2a;
 }
 
 .toggle-knob {
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   background: #ffffff;
   border: 3px solid #1b3654;
@@ -249,20 +305,20 @@
 }
 
 .arcade-toggle[aria-checked="true"] .toggle-knob {
-  transform: translateX(52px);
+  transform: translateX(46px);
 }
 
 .toggle-text {
   position: absolute;
-  right: 14px;
+  right: 12px;
   font-family: 'Fredoka', sans-serif;
   font-weight: 700;
-  font-size: 1rem;
+  font-size: 0.9rem;
   color: #ffffff;
   text-shadow: 0 1.5px 0 rgba(0, 0, 0, 0.4);
 }
 
 .arcade-toggle[aria-checked="true"] .toggle-text {
   right: auto;
-  left: 14px;
+  left: 12px;
 }

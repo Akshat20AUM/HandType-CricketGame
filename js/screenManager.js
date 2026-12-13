@@ -1,3 +1,5 @@
+const SCREENS_WITHOUT_CORNER_PROPS = new Set(['toss', 'game', 'result']);
+
 export class ScreenManager {
   constructor(screenIds) {
     this.screens = {};
@@ -5,16 +7,37 @@ export class ScreenManager {
       const el = document.getElementById(`screen-${id}`);
       if (el) this.screens[id] = el;
     });
-    this.currentScreen = null;
+    this.currentScreen = 'start';
+    this.stageEl = document.getElementById('stage');
   }
 
-  show(screenId) {
+  show(targetId) {
+    const nextScreen = this.screens[targetId];
+    if (!nextScreen) return;
+
     Object.entries(this.screens).forEach(([id, el]) => {
-      const isTarget = id === screenId;
-      el.hidden = !isTarget;
-      el.classList.toggle('active', isTarget);
+      if (id === targetId) {
+        el.hidden = false;
+        el.classList.add('active', 'screen-entering');
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            el.classList.remove('screen-entering');
+          });
+        });
+      } else {
+        el.hidden = true;
+        el.classList.remove('active', 'screen-entering');
+      }
     });
-    this.currentScreen = screenId;
+
+    if (this.stageEl) {
+      this.stageEl.classList.toggle(
+        'hide-corner-props',
+        SCREENS_WITHOUT_CORNER_PROPS.has(targetId)
+      );
+    }
+
+    this.currentScreen = targetId;
   }
 
   openModal(modalId) {
@@ -28,8 +51,8 @@ export class ScreenManager {
   }
 
   closeAllModals() {
-    document.querySelectorAll('.modal-backdrop').forEach((m) => {
-      m.hidden = true;
+    document.querySelectorAll('.modal-backdrop').forEach((modal) => {
+      modal.hidden = true;
     });
   }
 }

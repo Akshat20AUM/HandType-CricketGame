@@ -1,0 +1,183 @@
+/* =========================================================
+   IDLE ANIMATIONS
+   ========================================================= */
+.idle-float { animation: floatLogo 3.2s ease-in-out infinite; }
+.idle-pulse { animation: pulseBtn 2.2s ease-in-out infinite; }
+
+@keyframes floatLogo {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  50% { transform: translateY(-8px) rotate(-1deg); }
+}
+
+@keyframes pulseBtn {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.045); }
+}
+
+@keyframes ballHover {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  50% { transform: translateY(-10px) rotate(6deg); }
+}
+
+/* =========================================================
+   TOSS GLOW & STARS ANIMATIONS
+   ========================================================= */
+.toss-glow.is-active {
+  animation: spinGlow 8s linear infinite, popIn 0.35s ease-out forwards;
+}
+
+.toss-stars.is-active {
+  animation: popIn 0.4s cubic-bezier(0.2, 1.4, 0.4, 1) forwards;
+}
+
+@keyframes spinGlow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes popIn {
+  0% { transform: scale(0.3); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+/* =========================================================
+   HAND REVEAL: BOBBING FISTS & CENTER CLASH SPARK
+   ========================================================= */
+.hand-bobbing {
+  animation: fistPump 0.28s ease-in-out infinite alternate;
+}
+
+@keyframes fistPump {
+  0% { transform: translateY(0px) rotate(0deg); }
+  100% { transform: translateY(-18px) rotate(-4deg); }
+}
+
+.clash-spark {
+  width: clamp(110px, 24vh, 190px);
+  height: clamp(110px, 24vh, 190px);
+  background: radial-gradient(circle, #ffffff 15%, #ffe63b 48%, rgba(255, 166, 0, 0) 72%);
+  clip-path: polygon(
+    50% 0%, 61% 31%, 98% 20%, 71% 48%,
+    95% 80%, 60% 66%, 50% 100%, 40% 66%,
+    5% 80%, 29% 48%, 2% 20%, 39% 31%
+  );
+  animation: sparkBurst 0.38s ease-out forwards;
+}
+
+@keyframes sparkBurst {
+  0% { transform: scale(0.2) rotate(-15deg); opacity: 1; }
+  60% { transform: scale(1.25) rotate(10deg); opacity: 1; }
+  100% { transform: scale(1.45) rotate(20deg); opacity: 0; }
+}
+
+/* =========================================================
+   OUT EFFECT: RED FLASH, SCREEN SHAKE & OUT BANNER
+   ========================================================= */
+.fx-red-flash {
+  position: fixed;
+  inset: 0;
+  background: rgba(235, 22, 22, 0.55);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 50;
+}
+
+.fx-red-flash.flash-active {
+  animation: redAlertFlash 0.55s ease-out forwards;
+}
+
+@keyframes redAlertFlash {
+  0% { opacity: 0.85; }
+  100% { opacity: 0; }
+}
+
+#stage.screen-shake {
+  animation: arenaShake 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+@keyframes arenaShake {
+  0%, 100% { transform: translate(0, 0); }
+  15% { transform: translate(-12px, 6px); }
+  30% { transform: translate(11px, -7px); }
+  45% { transform: translate(-9px, -5px); }
+  60% { transform: translate(8px, 6px); }
+  75% { transform: translate(-5px, -3px); }
+}
+
+.fx-out-overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 55;
+}
+
+.fx-out-banner {
+  height: clamp(140px, 34vh, 270px);
+  width: auto;
+  filter: drop-shadow(0 12px 20px rgba(0, 0, 0, 0.55));
+  animation: outSlam 0.75s cubic-bezier(0.18, 1.35, 0.4, 1) forwards;
+}
+
+@keyframes outSlam {
+  0% { transform: scale(2.4); opacity: 0; }
+  25% { transform: scale(0.95); opacity: 1; }
+  75% { transform: scale(1.03); opacity: 1; }
+  100% { transform: scale(0.9); opacity: 0; }
+}
+
+/* =========================================================
+   SIX CELEBRATION: CONFETTI PARTICLES
+   ========================================================= */
+.fx-confetti-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 48;
+}
+
+.confetti-piece {
+  position: absolute;
+  top: -20px;
+  width: 12px;
+  height: 18px;
+  border-radius: 3px;
+  animation: confettiDrop linear forwards;
+}
+
+@keyframes confettiDrop {
+  0% {
+    transform: translateY(0) rotate(0deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(108vh) rotate(720deg);
+    opacity: 0.85;
+  }
+}
+
+/* =========================================================
+   REDUCED MOTION OVERRIDES (User Setting OR OS Preference)
+   ========================================================= */
+body.reduced-motion .idle-float,
+body.reduced-motion .idle-pulse,
+body.reduced-motion .prop-ball,
+body.reduced-motion .hand-bobbing,
+body.reduced-motion .toss-glow.is-active {
+  animation: none !important;
+}
+
+body.reduced-motion #stage.screen-shake {
+  animation: none !important;
+}
+
+body.reduced-motion .fx-red-flash.flash-active {
+  animation-duration: 0.25s;
+}
+
+body.reduced-motion .confetti-piece {
+  display: none !important;
+}
