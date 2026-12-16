@@ -8,7 +8,14 @@ import {
   playBall,
   tickTimedClock,
   finishTimedMatch,
+  buildMatchRecord,
 } from './gameLogic.js';
+import {
+  saveMatch,
+  getMatches,
+  getLifetimeStats,
+  getBestScore,
+} from '../src/storage/storage.js';
 import { audio } from './audioManager.js';
 import {
   animateCoinFlip,
@@ -20,7 +27,7 @@ import {
 } from './effects.js';
 
 const router = new ScreenManager(['start', 'loading', 'menu', 'settings', 'toss', 'game', 'result']);
-let activeSettings = loadSettings();
+let activeSettings = { ...DEFAULT_SETTINGS };
 let draftSettings = { ...activeSettings };
 let previousScreenBeforeSettings = 'menu';
 
@@ -28,9 +35,19 @@ applyReducedMotionClass(activeSettings.reducedMotion);
 audio.init(activeSettings);
 window.audio = audio;
 
+// Hydrate saved settings asynchronously from storage.js on startup
+loadSettings().then((loaded) => {
+  activeSettings = loaded;
+  draftSettings = { ...loaded };
+  applyReducedMotionClass(activeSettings.reducedMotion);
+  audio.applySettings(activeSettings);
+  renderSettingsControls(activeSettings);
+});
+
 // Match & Mode State
 let selectedMode = GAME_MODES.CLASSIC;
 let matchState = null;
+let matchSaved = false;
 let pendingCpuRole = null;
 let isAnimatingTurn = false;
 let displayedScore = 0;
@@ -136,9 +153,9 @@ document.getElementById('btn-reset-settings')?.addEventListener('click', () => {
   audio.applySettings(draftSettings);
 });
 
-document.getElementById('btn-apply-settings')?.addEventListener('click', () => {
+document.getElementById('btn-apply-settings')?.addEventListener('click', async () => {
   activeSettings = { ...draftSettings };
-  saveSettings(activeSettings);
+  await saveSettings(activeSettings);
   applyReducedMotionClass(activeSettings.reducedMotion);
   audio.applySettings(activeSettings);
   returnFromSettings();
@@ -174,7 +191,7 @@ function beginLoadingSequence() {
 document.getElementById('btn-tap-play')?.addEventListener('click', beginLoadingSequence);
 document.getElementById('btn-start-settings')?.addEventListener('click', () => openSettingsFrom('start'));
 
-// Info Modals
+// Info & Match History Modal (Backed by storage.js)
 const infoTitle = document.getElementById('modal-info-title');
 const infoBody = document.getElementById('modal-info-body');
 
@@ -196,8 +213,81 @@ document.getElementById('btn-start-rules')?.addEventListener('click', () => {
   );
 });
 
-const showHistory = () =>
-  openInfoModal('Match History', `<p>Select <strong>Classic Now</strong>, <strong>Timed</strong>, or <strong>Super Over</strong> to play!</p>`);
+async function showHistory() {
+  const [stats, matches] = await Promise.all([getLifetimeStats(), getMatches()]);
+
+  const modeLabels = {
+    classic: 'Classic',
+    timed: 'Timed (60s)',
+    superover: 'Super Over',
+  };
+
+  const resultLabels = {
+    won: 'WON',
+    lost: 'LOST',
+    draw: 'DRAW',
+    finished: 'FINISHED',
+  };
+
+  const statsHtml = `
+    <p>
+      <strong>Lifetime Matches:</strong> ${stats.totalMatches} &nbsp;|&nbsp;
+      <strong>Win Streak:</strong> ${stats.currentWinStreak} (Best: ${stats.bestWinStreak}) &nbsp;|&nbsp;
+      <strong>6s Hit:</strong> ${stats.sixesScored} &nbsp;|&nbsp;
+      <strong>Best Not-Out Streak:</strong> ${stats.longestNotOutStreak} balls
+    </p>
+    <p>
+      <strong>Best Scores:</strong>
+      Classic: ${stats.bestScore.classic} &bull;
+      Timed: ${stats.bestScore.timed} &bull;
+      Super Over: ${stats.bestScore.superover}
+    </p>
+  `;
+
+  if (matches.length === 0) {
+    openInfoModal(
+      'Match History',
+      `${statsHtml}<p>No completed matches yet. Finish a match in <strong>Classic Now</strong>, <strong>Timed</strong>, or <strong>Super Over</strong> to record it!</p>`
+    );
+    return;
+  }
+
+  const listHtml = matches
+    .map((m) => {
+      const when = new Date(m.date).toLocaleString([], {
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+      const scoreText =
+        m.mode === 'timed'
+          ? `${m.playerScore} runs (${m.wicketsLost}/3 wkts, ${m.ballsPlayed} balls)`
+          : `You ${m.playerScore} - CPU ${m.cpuScore}`;
+
+      const timeline = m.balls
+        .map((b) =>
+          b.out
+            ? `#${b.ballNumber} I${b.innings} (${b.role[0].toUpperCase()}): OUT (${b.playerPick}=${b.cpuPick})`
+            : `#${b.ballNumber} I${b.innings} (${b.role[0].toUpperCase()}): +${b.runs} (${b.playerPick} vs ${b.cpuPick})`
+        )
+        .join(' &rarr; ');
+
+      return `
+        <details style="background:#fff9e6;border:2px solid #dfd3b4;border-radius:12px;padding:0.45rem 0.7rem;">
+          <summary style="cursor:pointer;font-weight:800;">
+            [${modeLabels[m.mode] || m.mode}] ${resultLabels[m.result] || m.result} — ${scoreText} (${when})
+          </summary>
+          <div style="margin-top:0.35rem;font-size:0.84rem;color:#384e66;">
+            ${timeline || 'No balls recorded.'}
+          </div>
+        </details>
+      `;
+    })
+    .join('');
+
+  openInfoModal('Match History (Latest 10)', `${statsHtml}${listHtml}`);
+}
 
 document.getElementById('btn-start-trophy')?.addEventListener('click', showHistory);
 document.getElementById('btn-open-history')?.addEventListener('click', showHistory);
@@ -217,7 +307,6 @@ function launchSelectedMode(mode) {
   router.closeAllModals();
 
   if (mode === GAME_MODES.TIMED) {
-    // Timed mode has no toss and no chase — start solo batting immediately
     startMatchArena('batting', GAME_MODES.TIMED);
   } else {
     openTossScreen(mode);
@@ -227,6 +316,7 @@ function launchSelectedMode(mode) {
 function openTossScreen(mode = selectedMode) {
   selectedMode = mode;
   matchState = null;
+  matchSaved = false;
   pendingCpuRole = null;
   isAnimatingTurn = false;
   stopTimedClock();
@@ -306,6 +396,32 @@ document.getElementById('btn-cpu-proceed')?.addEventListener('click', () => {
 });
 
 // =========================================================
+// SINGLE-SAVE MATCH PERSISTENCE HELPER
+// =========================================================
+async function persistCompletedMatchOnce(state, matchResult) {
+  if (!state || matchSaved) return null;
+  matchSaved = true;
+
+  const priorBest = state.mode === GAME_MODES.TIMED ? await getBestScore(GAME_MODES.TIMED) : 0;
+  const record = buildMatchRecord(state, matchResult);
+  await saveMatch(record);
+
+  if (state.mode === GAME_MODES.TIMED) {
+    const updatedBest = Math.max(priorBest, state.playerScore);
+    return {
+      ...matchResult,
+      bestScore: updatedBest,
+      margin:
+        state.playerScore > 0 && state.playerScore >= updatedBest
+          ? `New Personal Best! ${state.playerScore} runs in 60s!`
+          : `Time's up! You scored ${state.playerScore} runs!`,
+    };
+  }
+
+  return matchResult;
+}
+
+// =========================================================
 // TIMED MODE CONTINUOUS CLOCK (PAUSES ON SETTINGS OR TAB HIDE)
 // =========================================================
 const hudTimerPill = document.getElementById('hud-timer-pill');
@@ -356,7 +472,7 @@ function resumeTimedClock() {
   }
 }
 
-function stepTimedClock(now) {
+async function stepTimedClock(now) {
   if (!matchState || matchState.mode !== GAME_MODES.TIMED || matchState.isMatchOver) {
     timedRafId = null;
     return;
@@ -381,13 +497,13 @@ function stepTimedClock(now) {
 
   if (ticked.timeExpired) {
     timedRafId = null;
-    // If a ball reveal is currently in flight, let that ball finish and count first!
     if (!isAnimatingTurn) {
       setNumpadDisabled(true);
       const finished = finishTimedMatch(matchState);
       matchState = finished.state;
+      const finalResult = await persistCompletedMatchOnce(matchState, finished.matchResult);
       if (arenaStatus) arenaStatus.textContent = "Time's up!";
-      setTimeout(() => showResultScreen(finished.matchResult), 650);
+      setTimeout(() => showResultScreen(finalResult || finished.matchResult), 650);
     }
     return;
   }
@@ -435,6 +551,7 @@ function setNumpadDisabled(disabled) {
 function startMatchArena(playerInitialRole, mode = selectedMode) {
   selectedMode = mode;
   matchState = createMatchState(playerInitialRole, mode);
+  matchSaved = false;
   displayedScore = 0;
   isAnimatingTurn = false;
 
@@ -500,7 +617,6 @@ function updateArenaHUD(animateCounter = true) {
   }
   displayedScore = nextScore;
 
-  // Wickets Left pill (shown in Timed and Super Over)
   if (hudWicketsPill && hudWickets) {
     if (matchState.mode === GAME_MODES.TIMED || matchState.mode === GAME_MODES.SUPER_OVER) {
       hudWicketsPill.hidden = false;
@@ -510,7 +626,6 @@ function updateArenaHUD(animateCounter = true) {
     }
   }
 
-  // Balls Left (Super Over) vs Balls Faced (Classic & Timed)
   if (hudBallsLabel && hudBalls) {
     if (matchState.mode === GAME_MODES.SUPER_OVER && matchState.ballsLeft !== null) {
       hudBallsLabel.textContent = 'BALLS LEFT';
@@ -521,7 +636,6 @@ function updateArenaHUD(animateCounter = true) {
     }
   }
 
-  // Target pill (2nd innings of Classic & Super Over)
   if (hudTargetPill && hudTarget) {
     if (matchState.innings === 2 && matchState.target !== null) {
       hudTargetPill.hidden = false;
@@ -545,7 +659,6 @@ async function handleNumberSelection(pick) {
     setTimeout(() => pressedBtn.classList.remove('is-pressed'), 250);
   }
 
-  // 1. Resolve the ball immediately; if Timed clock expires during reveal, matchState.isTimeUp will be true on re-evaluation
   const turn = playBall(matchState, pick);
   matchState = {
     ...turn.state,
@@ -557,17 +670,15 @@ async function handleNumberSelection(pick) {
     arenaStatus.textContent = isTimed ? 'Quick clash!' : '3... 2... 1...';
   }
 
-  // 2. Fast reveal (~0.5s) for Timed mode; normal 3, 2, 1 reveal for Classic & Super Over
   await playHandReveal({
     playerPick: turn.ball.playerPick,
     cpuPick: turn.ball.cpuPick,
-    isOut: turn.ball.isOut,
+    isOut: turn.ball.out,
     runs: turn.ball.runs,
     reducedMotion: activeSettings.reducedMotion,
     fastReveal: isTimed,
   });
 
-  // If the Timed clock hit zero while this reveal was finishing, finalize the ball and conclude Timed mode
   let finalResult = turn.matchResult;
   if (isTimed && matchState.isTimeUp && !finalResult) {
     const finished = finishTimedMatch(matchState);
@@ -577,14 +688,14 @@ async function handleNumberSelection(pick) {
 
   updateArenaHUD(true);
 
-  if (turn.ball.isOut) {
+  if (turn.ball.out) {
     triggerOutEffects(activeSettings.reducedMotion);
     if (arenaStatus) {
       if (isTimed) {
         arenaStatus.textContent = `WICKET! Matched ${turn.ball.playerPick} — ${matchState.wicketsLeft} left!`;
       } else {
         arenaStatus.textContent =
-          turn.ball.playerRole === 'batting'
+          turn.ball.role === 'batting'
             ? `OUT! Both showed ${turn.ball.playerPick}!`
             : `WICKET! You caught the CPU on ${turn.ball.playerPick}!`;
       }
@@ -594,7 +705,7 @@ async function handleNumberSelection(pick) {
     if (turn.ball.runs === 6) {
       triggerSixConfetti(activeSettings.reducedMotion);
     }
-    const scorer = turn.ball.playerRole === 'batting' ? 'You' : 'CPU';
+    const scorer = turn.ball.role === 'batting' ? 'You' : 'CPU';
     const shout = turn.ball.runs === 6 ? 'MASSIVE SIX! ' : turn.ball.runs === 4 ? 'CRACKING FOUR! ' : '';
     if (arenaStatus) {
       arenaStatus.textContent = `${shout}${scorer} scored ${turn.ball.runs} run${turn.ball.runs === 1 ? '' : 's'}!`;
@@ -603,9 +714,10 @@ async function handleNumberSelection(pick) {
 
   if (finalResult) {
     stopTimedClock();
+    const persistedResult = await persistCompletedMatchOnce(matchState, finalResult);
     setTimeout(() => {
       isAnimatingTurn = false;
-      showResultScreen(finalResult);
+      showResultScreen(persistedResult || finalResult);
     }, isTimed ? 750 : 1150);
   } else if (turn.inningsEnded) {
     if (arenaStatus) arenaStatus.textContent += ` Target to chase: ${matchState.target}!`;
@@ -645,9 +757,11 @@ document.getElementById('btn-game-settings')?.addEventListener('click', () => {
   openSettingsFrom('game');
 });
 
+// Quitting mid-match does NOT save the match or count toward lifetime stats
 document.getElementById('btn-game-exit')?.addEventListener('click', () => {
   isAnimatingTurn = false;
   stopTimedClock();
+  matchState = null;
   router.show('menu');
 });
 

@@ -1,7 +1,9 @@
+import { SCHEMA_VERSION, normalizeMode } from '../src/storage/storage.js';
+
 export const GAME_MODES = {
   CLASSIC: 'classic',
   TIMED: 'timed',
-  SUPER_OVER: 'super_over',
+  SUPER_OVER: 'superover',
 };
 
 export const MODE_CONFIG = {
@@ -22,27 +24,9 @@ export const MODE_CONFIG = {
   },
 };
 
-const TIMED_BEST_STORAGE_KEY = 'handtype_cricket_timed_best_v1';
-
-export function getTimedBestScore() {
-  try {
-    const raw = localStorage.getItem(TIMED_BEST_STORAGE_KEY);
-    const parsed = Number(raw);
-    return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : 0;
-  } catch {
-    return 0;
-  }
-}
-
-export function saveTimedBestScore(score) {
-  const prevBest = getTimedBestScore();
-  const nextBest = Math.max(prevBest, Math.floor(score));
-  try {
-    localStorage.setItem(TIMED_BEST_STORAGE_KEY, String(nextBest));
-  } catch {
-    // Ignore storage errors in restricted environments
-  }
-  return nextBest;
+function generateMatchId() {
+  const rand = Math.random().toString(36).slice(2, 8);
+  return `match_${Date.now()}_${rand}`;
 }
 
 export function resolveToss(playerCall) {
@@ -60,11 +44,13 @@ export function resolveToss(playerCall) {
 }
 
 export function createMatchState(playerInitialRole = 'batting', mode = GAME_MODES.CLASSIC) {
-  const resolvedMode = MODE_CONFIG[mode] ? mode : GAME_MODES.CLASSIC;
-  const config = MODE_CONFIG[resolvedMode];
+  const resolvedMode = normalizeMode(mode);
+  const config = MODE_CONFIG[resolvedMode] || MODE_CONFIG[GAME_MODES.CLASSIC];
   const initialRole = resolvedMode === GAME_MODES.TIMED ? 'batting' : playerInitialRole;
 
   return {
+    matchId: generateMatchId(),
+    startedAt: Date.now(),
     mode: resolvedMode,
     innings: 1,
     playerInitialRole: initialRole,
@@ -72,6 +58,7 @@ export function createMatchState(playerInitialRole = 'batting', mode = GAME_MODE
     playerScore: 0,
     cpuScore: 0,
     wicketsLost: 0,
+    totalWicketsLost: 0,
     maxWickets: config.maxWickets,
     wicketsLeft: config.maxWickets,
     ballsBowledInInnings: 0,
@@ -103,15 +90,59 @@ export function tickTimedClock(prevState, elapsedSeconds) {
   };
 }
 
-export function finishTimedMatch(prevState, bestScoreOverride = null) {
+export function buildMatchRecord(state, matchResult, nowMs = Date.now()) {
+  const mode = normalizeMode(state.mode);
+  const elapsedSec = Math.max(1, Math.round((nowMs - (state.startedAt || nowMs)) / 1000));
+  const durationSeconds =
+    mode === GAME_MODES.TIMED
+      ? Math.min(60, Math.max(1, Math.round(60 - (state.timeLeft ?? 0))))
+      : elapsedSec;
+
+  const result =
+    mode === GAME_MODES.TIMED
+      ? 'finished'
+      : matchResult?.status || 'draw';
+
+  // Ensure every stored ball strictly conforms to the clean Part 6 schema
+  const cleanBalls = state.balls.map((b, idx) => ({
+    matchId: state.matchId,
+    ballNumber: typeof b.ballNumber === 'number' ? b.ballNumber : idx + 1,
+    innings: b.innings,
+    role: b.role || b.playerRole,
+    playerPick: b.playerPick,
+    cpuPick: b.cpuPick,
+    runs: b.runs,
+    out: Boolean(b.out ?? b.isOut),
+    timestamp: b.timestamp || new Date(nowMs).toISOString(),
+  }));
+
+  const record = {
+    id: state.matchId,
+    schemaVersion: SCHEMA_VERSION,
+    mode,
+    date: new Date(nowMs).toISOString(),
+    result,
+    playerScore: state.playerScore,
+    wicketsLost: state.totalWicketsLost,
+    ballsPlayed: cleanBalls.length,
+    durationSeconds,
+    balls: cleanBalls,
+  };
+
+  if (mode !== GAME_MODES.TIMED) {
+    record.cpuScore = state.cpuScore;
+  }
+  if (state.target !== null && state.target !== undefined) {
+    record.target = state.target;
+  }
+
+  return record;
+}
+
+export function finishTimedMatch(prevState, bestScore = 0) {
   if (prevState.mode !== GAME_MODES.TIMED) {
     return { state: prevState, matchResult: null };
   }
-
-  const bestScore =
-    typeof bestScoreOverride === 'number'
-      ? Math.max(bestScoreOverride, prevState.playerScore)
-      : saveTimedBestScore(prevState.playerScore);
 
   const state = {
     ...prevState,
@@ -120,18 +151,19 @@ export function finishTimedMatch(prevState, bestScoreOverride = null) {
     isMatchOver: true,
   };
 
+  const effectiveBest = Math.max(Number(bestScore) || 0, state.playerScore);
   const matchResult = {
     mode: GAME_MODES.TIMED,
-    status: 'timed_complete',
+    status: 'finished',
     margin:
-      prevState.playerScore > 0 && prevState.playerScore >= bestScore
-        ? `New Personal Best! ${prevState.playerScore} runs in 60s!`
-        : `Time's up! You scored ${prevState.playerScore} runs!`,
-    playerScore: prevState.playerScore,
-    cpuScore: prevState.cpuScore,
-    wicketsLost: prevState.wicketsLost,
-    ballsFaced: prevState.ballsBowledInInnings,
-    bestScore,
+      state.playerScore > 0 && state.playerScore >= effectiveBest
+        ? `New Personal Best! ${state.playerScore} runs in 60s!`
+        : `Time's up! You scored ${state.playerScore} runs!`,
+    playerScore: state.playerScore,
+    cpuScore: state.cpuScore,
+    wicketsLost: state.wicketsLost,
+    ballsFaced: state.ballsBowledInInnings,
+    bestScore: effectiveBest,
   };
 
   return { state, matchResult };
@@ -163,6 +195,7 @@ export function playBall(prevState, playerPick, cpuPickOverride = null) {
 
   if (isOut) {
     state.wicketsLost += 1;
+    state.totalWicketsLost = (state.totalWicketsLost || 0) + 1;
     state.wicketsLeft = Math.max(0, state.maxWickets - state.wicketsLost);
   } else if (state.playerRole === 'batting') {
     state.playerScore += runs;
@@ -176,13 +209,15 @@ export function playBall(prevState, playerPick, cpuPickOverride = null) {
   }
 
   const ballRecord = {
-    mode: state.mode,
+    matchId: state.matchId,
+    ballNumber: state.balls.length + 1,
     innings: state.innings,
-    playerRole: state.playerRole,
+    role: state.playerRole,
     playerPick,
     cpuPick,
-    isOut,
     runs,
+    out: isOut,
+    timestamp: new Date().toISOString(),
   };
   state.balls.push(ballRecord);
 
@@ -197,7 +232,6 @@ export function playBall(prevState, playerPick, cpuPickOverride = null) {
     const outOfTime = state.isTimeUp || (state.timeLeft !== null && state.timeLeft <= 0);
 
     if (outOfWickets || outOfTime) {
-      inningsEnded = true;
       const finished = finishTimedMatch(state);
       return {
         state: finished.state,
