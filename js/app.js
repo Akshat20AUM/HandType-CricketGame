@@ -27,6 +27,7 @@ import {
   triggerRunSticker,
   triggerSixConfetti,
 } from './effects.js';
+import { ensurePlayer, uploadMatch } from './api.js';
 
 const router = new ScreenManager(['start', 'loading', 'menu', 'howto', 'settings', 'toss', 'game', 'result']);
 let activeSettings = { ...DEFAULT_SETTINGS };
@@ -36,6 +37,9 @@ let previousScreenBeforeSettings = 'menu';
 applyReducedMotionClass(activeSettings.reducedMotion);
 audio.init(activeSettings);
 window.audio = audio;
+
+// Silently register an anonymous player if no token exists yet
+ensurePlayer().catch((err) => console.warn('Offline mode:', err.message));
 
 // Hydrate saved settings asynchronously from storage.js on startup
 loadSettings().then((loaded) => {
@@ -472,6 +476,11 @@ async function persistCompletedMatchOnce(state, matchResult) {
   const priorBest = state.mode === GAME_MODES.TIMED ? await getBestScore(GAME_MODES.TIMED) : 0;
   const record = buildMatchRecord(state, matchResult);
   await saveMatch(record);
+
+  // Sync to FastAPI backend (non-blocking; game still works offline)
+  uploadMatch(record)
+    .then((res) => console.log('Synced match:', res.id, 'duplicate:', res.duplicate))
+    .catch((err) => console.warn('Saved locally only:', err.message));
 
   if (state.mode === GAME_MODES.TIMED) {
     const updatedBest = Math.max(priorBest, state.playerScore);
