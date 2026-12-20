@@ -11,6 +11,7 @@ const KEYS = {
   MATCHES: 'htc_matches_v1',
   STATS: 'htc_lifetime_stats_v1',
   SETTINGS: 'htc_settings_v1',
+  HOWTO_SEEN: 'htc_howto_seen_v1',
 };
 
 function resolveStore(customStore) {
@@ -148,6 +149,7 @@ export function createLocalStorageAdapter(customStore = null) {
         store.removeItem(KEYS.MATCHES);
         store.removeItem(KEYS.STATS);
         store.removeItem(KEYS.SETTINGS);
+        store.removeItem(KEYS.HOWTO_SEEN);
         return true;
       } catch {
         return false;
@@ -186,6 +188,20 @@ export function createLocalStorageAdapter(customStore = null) {
             : DEFAULT_USER_SETTINGS.sfxVolume,
         muted: Boolean(settings.muted),
         reducedMotion: Boolean(settings.reducedMotion),
+      });
+    },
+
+    async getHasSeenHowToPlay() {
+      const store = resolveStore(customStore);
+      const stored = safeReadJson(store, KEYS.HOWTO_SEEN);
+      return Boolean(stored && stored.seen === true);
+    },
+
+    async setHasSeenHowToPlay(seen = true) {
+      const store = resolveStore(customStore);
+      return safeWriteJson(store, KEYS.HOWTO_SEEN, {
+        schemaVersion: SCHEMA_VERSION,
+        seen: Boolean(seen),
       });
     },
   };

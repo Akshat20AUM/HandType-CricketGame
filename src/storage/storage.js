@@ -151,3 +151,11 @@ export async function getSettings() {
 export async function saveSettings(settings) {
   return activeAdapter.saveSettings(settings);
 }
+
+export async function getHasSeenHowToPlay() {
+  return activeAdapter.getHasSeenHowToPlay();
+}
+
+export async function setHasSeenHowToPlay(seen = true) {
+  return activeAdapter.setHasSeenHowToPlay(seen);
+}

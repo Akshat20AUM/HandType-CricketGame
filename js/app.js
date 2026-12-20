@@ -15,6 +15,8 @@ import {
   getMatches,
   getLifetimeStats,
   getBestScore,
+  getHasSeenHowToPlay,
+  setHasSeenHowToPlay,
 } from '../src/storage/storage.js';
 import { audio } from './audioManager.js';
 import {
@@ -26,7 +28,7 @@ import {
   triggerSixConfetti,
 } from './effects.js';
 
-const router = new ScreenManager(['start', 'loading', 'menu', 'settings', 'toss', 'game', 'result']);
+const router = new ScreenManager(['start', 'loading', 'menu', 'howto', 'settings', 'toss', 'game', 'result']);
 let activeSettings = { ...DEFAULT_SETTINGS };
 let draftSettings = { ...activeSettings };
 let previousScreenBeforeSettings = 'menu';
@@ -167,6 +169,78 @@ document.getElementById('btn-settings-back')?.addEventListener('click', () => {
 });
 
 // =========================================================
+// HOW TO PLAY SCREEN (4 PAGES + FIRST-TIME AUTO-OPEN)
+// =========================================================
+const howtoPages = Array.from(document.querySelectorAll('.howto-page'));
+const howtoDots = Array.from(document.querySelectorAll('.howto-dot'));
+const howtoPageTitle = document.getElementById('howto-page-title');
+const btnHowtoBack = document.getElementById('btn-howto-back');
+const btnHowtoNext = document.getElementById('btn-howto-next');
+const btnHowtoClose = document.getElementById('btn-howto-close');
+
+let howtoPageIndex = 0;
+let howtoReturnScreen = 'menu';
+
+function renderHowToPage(index) {
+  howtoPageIndex = Math.max(0, Math.min(howtoPages.length - 1, index));
+
+  howtoPages.forEach((page, i) => {
+    const active = i === howtoPageIndex;
+    page.hidden = !active;
+    page.classList.toggle('is-active', active);
+    if (active && howtoPageTitle) {
+      howtoPageTitle.textContent = page.dataset.title || '';
+    }
+  });
+
+  howtoDots.forEach((dot, i) => {
+    dot.classList.toggle('is-active', i === howtoPageIndex);
+    dot.setAttribute('aria-selected', String(i === howtoPageIndex));
+  });
+
+  if (btnHowtoBack) btnHowtoBack.disabled = howtoPageIndex === 0;
+  if (btnHowtoNext) {
+    btnHowtoNext.textContent = howtoPageIndex === howtoPages.length - 1 ? 'Done ✓' : 'Next ›';
+  }
+  if (btnHowtoClose) {
+    btnHowtoClose.textContent = howtoPageIndex === howtoPages.length - 1 ? 'Close ✕' : 'Skip ✕';
+  }
+}
+
+function openHowToPlay(returnTo = 'menu') {
+  howtoReturnScreen = returnTo;
+  renderHowToPage(0);
+  router.show('howto');
+}
+
+async function closeHowToPlay() {
+  await setHasSeenHowToPlay(true);
+  router.show(howtoReturnScreen);
+}
+
+document.getElementById('btn-start-rules')?.addEventListener('click', () => openHowToPlay('start'));
+document.getElementById('btn-open-howto')?.addEventListener('click', () => openHowToPlay('menu'));
+btnHowtoClose?.addEventListener('click', closeHowToPlay);
+
+btnHowtoBack?.addEventListener('click', () => {
+  if (howtoPageIndex > 0) renderHowToPage(howtoPageIndex - 1);
+});
+
+btnHowtoNext?.addEventListener('click', () => {
+  if (howtoPageIndex < howtoPages.length - 1) {
+    renderHowToPage(howtoPageIndex + 1);
+  } else {
+    closeHowToPlay();
+  }
+});
+
+howtoDots.forEach((dot) => {
+  dot.addEventListener('click', () => {
+    renderHowToPage(Number(dot.dataset.gotoPage));
+  });
+});
+
+// =========================================================
 // START -> LOADING -> MENU NAVIGATION
 // =========================================================
 const loadBarFill = document.getElementById('load-bar-fill');
@@ -182,8 +256,13 @@ function beginLoadingSequence() {
       if (loadBarWrapper) loadBarWrapper.setAttribute('aria-valuenow', String(pct));
       if (loadPercent) loadPercent.textContent = `${pct}%`;
     },
-    onComplete() {
-      router.show('menu');
+    async onComplete() {
+      const seen = await getHasSeenHowToPlay();
+      if (!seen) {
+        openHowToPlay('menu');
+      } else {
+        router.show('menu');
+      }
     },
   });
 }
@@ -200,18 +279,6 @@ function openInfoModal(title, html) {
   if (infoBody) infoBody.innerHTML = html;
   router.openModal('modal-info');
 }
-
-document.getElementById('btn-start-rules')?.addEventListener('click', () => {
-  openInfoModal(
-    'How to Play',
-    `
-    <p><strong>Classic Now:</strong> Toss for Bat/Bowl, 1 wicket per side, chase the target.</p>
-    <p><strong>Timed (60s):</strong> Solo score attack! 60 seconds and 3 wickets to score as many runs as possible.</p>
-    <p><strong>Super Over:</strong> Toss for Bat/Bowl, 6 balls and 2 wickets per side. Level scores end in a Draw!</p>
-    <p><strong>Rule:</strong> Pick <strong>0 to 6</strong>. Same number = OUT; different numbers = batter scores their pick.</p>
-    `
-  );
-});
 
 async function showHistory() {
   const [stats, matches] = await Promise.all([getLifetimeStats(), getMatches()]);
@@ -830,9 +897,26 @@ document.getElementById('btn-result-menu')?.addEventListener('click', () => {
 });
 
 // =========================================================
-// KEYBOARD SUPPORT (Enter/Space on Start, Esc Modals, 0–6 Arena)
+// KEYBOARD SUPPORT (Enter/Space on Start, How-To, Esc Modals, 0–6 Arena)
 // =========================================================
 document.addEventListener('keydown', (e) => {
+  if (router.currentScreen === 'howto') {
+    if (e.key === 'Escape') {
+      closeHowToPlay();
+    } else if (e.key === 'ArrowRight' || e.key === 'Enter') {
+      e.preventDefault();
+      if (howtoPageIndex < howtoPages.length - 1) {
+        renderHowToPage(howtoPageIndex + 1);
+      } else {
+        closeHowToPlay();
+      }
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      if (howtoPageIndex > 0) renderHowToPage(howtoPageIndex - 1);
+    }
+    return;
+  }
+
   if (e.key === 'Escape') {
     router.closeAllModals();
     return;

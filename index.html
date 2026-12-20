@@ -123,6 +123,13 @@
           <span class="bar-chevron">›</span>
         </button>
 
+        <button id="btn-open-howto" type="button" class="menu-bar bar-blue">
+          <span class="bar-icon">📖</span>
+          <span class="bar-sep"></span>
+          <span class="bar-label">How to Play</span>
+          <span class="bar-chevron">›</span>
+        </button>
+
         <button id="btn-open-settings" type="button" class="menu-bar bar-orange">
           <span class="bar-icon">⚙️</span>
           <span class="bar-sep"></span>
@@ -130,6 +137,91 @@
           <span class="bar-chevron">›</span>
         </button>
       </nav>
+    </section>
+
+    <!-- =========================================================
+         SCREEN: HOW TO PLAY (4 SHORT PAGES)
+         ========================================================= -->
+    <section id="screen-howto" class="screen" hidden aria-label="How to Play Screen">
+      <button id="btn-howto-close" type="button" class="arcade-pill pill-gold top-right-settings" aria-label="Skip or Close How to Play">
+        Skip ✕
+      </button>
+
+      <div class="ribbon-header ribbon-gold-red">
+        <h1>HOW TO PLAY</h1>
+      </div>
+
+      <div class="cream-panel howto-panel">
+        <div class="panel-header-tab blue-tab">
+          <h2 id="howto-page-title">1. The Pick</h2>
+        </div>
+
+        <div class="howto-pages">
+          <!-- Page 1: The pick -->
+          <div class="howto-page is-active" data-page="0" data-title="1. The Pick">
+            <p class="howto-lead">Each ball, you and the computer pick a number from <strong>0 to 6</strong> at the same time.</p>
+            <div class="howto-clash-row">
+              <img src="assets/hands/hand_blue_4.webp" alt="Blue hand showing 4" class="howto-hand" />
+              <span class="howto-vs">VS</span>
+              <img src="assets/hands/hand_red_2.webp" alt="Red hand showing 2" class="howto-hand" />
+            </div>
+            <p class="howto-note">Click the number buttons or press keys <strong>0 to 6</strong>.</p>
+          </div>
+
+          <!-- Page 2: Out or runs -->
+          <div class="howto-page" data-page="1" data-title="2. Out or Runs" hidden>
+            <p class="howto-lead">Same number = <strong>OUT</strong> (even 0 and 0). Different numbers = batter scores their own number.</p>
+            <div class="howto-examples">
+              <div class="howto-example-card">
+                <div class="howto-mini-hands">
+                  <img src="assets/hands/hand_blue_3.webp" alt="Blue 3" class="howto-hand-sm" />
+                  <img src="assets/hands/hand_red_3.webp" alt="Red 3" class="howto-hand-sm" />
+                </div>
+                <strong class="howto-tag-out">3 vs 3 = OUT!</strong>
+              </div>
+              <div class="howto-example-card">
+                <div class="howto-mini-hands">
+                  <img src="assets/hands/hand_blue_4.webp" alt="Blue 4" class="howto-hand-sm" />
+                  <img src="assets/hands/hand_red_2.webp" alt="Red 2" class="howto-hand-sm" />
+                </div>
+                <strong class="howto-tag-runs">4 vs 2 = 4 RUNS!</strong>
+              </div>
+            </div>
+          </div>
+
+          <!-- Page 3: Targets -->
+          <div class="howto-page" data-page="2" data-title="3. Targets" hidden>
+            <p class="howto-lead">Win the <strong>coin toss</strong> to choose whether to <strong>Bat</strong> or <strong>Bowl</strong> first.</p>
+            <p class="howto-lead">When the first side is out, its score becomes the <strong>target</strong>.</p>
+            <p class="howto-lead">The second side must <strong>beat it to win</strong>. A level score is a <strong>draw</strong>.</p>
+          </div>
+
+          <!-- Page 4: The modes -->
+          <div class="howto-page" data-page="3" data-title="4. The Modes" hidden>
+            <div class="howto-modes-list">
+              <p class="howto-mode-line"><strong>Classic:</strong> Bat until you are out.</p>
+              <p class="howto-mode-line"><strong>Timed:</strong> 60 seconds and 3 wickets.</p>
+              <p class="howto-mode-line"><strong>Super Over:</strong> 6 balls and 2 wickets each side.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="howto-dots" role="tablist" aria-label="How to Play Pages">
+          <button type="button" class="howto-dot is-active" data-goto-page="0" aria-label="Page 1"></button>
+          <button type="button" class="howto-dot" data-goto-page="1" aria-label="Page 2"></button>
+          <button type="button" class="howto-dot" data-goto-page="2" aria-label="Page 3"></button>
+          <button type="button" class="howto-dot" data-goto-page="3" aria-label="Page 4"></button>
+        </div>
+
+        <div class="howto-footer">
+          <button id="btn-howto-back" type="button" class="arcade-pill pill-blue">
+            ‹ Back
+          </button>
+          <button id="btn-howto-next" type="button" class="arcade-pill pill-green">
+            Next ›
+          </button>
+        </div>
+      </div>
     </section>
 
     <!-- =========================================================

@@ -370,6 +370,157 @@
 }
 
 /* =========================================================
+   SCREEN: HOW TO PLAY (4 SHORT PAGES)
+   ========================================================= */
+#screen-howto {
+  justify-content: center;
+  gap: clamp(0.8rem, 2.2vh, 1.5rem);
+}
+
+.howto-panel {
+  width: min(680px, 84vw);
+  text-align: center;
+}
+
+.howto-pages {
+  min-height: clamp(190px, 36vh, 270px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.howto-page {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(0.65rem, 1.6vh, 1.1rem);
+}
+
+.howto-lead {
+  font-family: 'Fredoka', sans-serif;
+  font-size: clamp(1.05rem, 2.2vw, 1.45rem);
+  line-height: 1.35;
+  color: #16263b;
+  max-width: 92%;
+}
+
+.howto-note {
+  font-size: clamp(0.95rem, 1.8vw, 1.2rem);
+  font-weight: 800;
+  color: #0b5394;
+}
+
+.howto-clash-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(1rem, 3vw, 2.2rem);
+}
+
+.howto-hand {
+  height: clamp(100px, 21vh, 160px);
+  width: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.25));
+}
+
+.howto-vs {
+  font-family: 'Fredoka', sans-serif;
+  font-size: clamp(1.3rem, 2.8vw, 2rem);
+  color: #e83225;
+}
+
+.howto-examples {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(0.75rem, 2vw, 1.4rem);
+  width: 100%;
+}
+
+.howto-example-card {
+  background: #ffffff;
+  border: 3px solid #dfd3b4;
+  border-radius: 18px;
+  padding: 0.7rem 0.5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.howto-mini-hands {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+}
+
+.howto-hand-sm {
+  height: clamp(72px, 15vh, 112px);
+  width: auto;
+  object-fit: contain;
+}
+
+.howto-tag-out {
+  font-family: 'Fredoka', sans-serif;
+  font-size: clamp(0.95rem, 1.9vw, 1.25rem);
+  color: #c91818;
+}
+
+.howto-tag-runs {
+  font-family: 'Fredoka', sans-serif;
+  font-size: clamp(0.95rem, 1.9vw, 1.25rem);
+  color: #09a84b;
+}
+
+.howto-modes-list {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.55rem, 1.5vh, 0.9rem);
+  width: 100%;
+  text-align: left;
+}
+
+.howto-mode-line {
+  background: #ffffff;
+  border: 2.5px solid #dfd3b4;
+  border-radius: 14px;
+  padding: 0.55rem 1rem;
+  font-family: 'Fredoka', sans-serif;
+  font-size: clamp(1rem, 2vw, 1.3rem);
+  color: #16263b;
+}
+
+.howto-dots {
+  display: flex;
+  justify-content: center;
+  gap: 0.6rem;
+  margin-top: 0.75rem;
+}
+
+.howto-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #cbd5e1;
+  border: 2px solid #0b5394;
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.howto-dot.is-active {
+  background: #ffcf24;
+  transform: scale(1.25);
+}
+
+.howto-footer {
+  display: flex;
+  justify-content: center;
+  gap: clamp(1rem, 3vw, 2rem);
+  margin-top: 0.85rem;
+}
+
+/* =========================================================
    SCREEN 4: SETTINGS PANEL
    ========================================================= */
 #screen-settings { justify-content: center; }
@@ -795,4 +946,393 @@
   display: flex;
   justify-content: center;
   gap: 1.2rem;
+}
+
+/* =========================================================
+   COMPACT LANDSCAPE & MOBILE VIEWPORT (<= 850px wide or <= 480px tall)
+   Optimized for 800 x 450 px mobile / CrazyGames embed frame
+   ========================================================= */
+@media (max-height: 480px), (max-width: 850px) and (orientation: landscape) {
+  .screen {
+    padding: 0.4rem 0.75rem;
+  }
+
+  /* Hide corner props so they never overlap buttons on short screens */
+  .prop-bat-stumps,
+  .prop-ball {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  /* Top Corner Navigation & Settings Buttons */
+  .top-left-back,
+  .top-right-settings {
+    top: 8px;
+  }
+
+  .top-left-back {
+    left: 8px;
+    width: 38px;
+    height: 38px;
+  }
+
+  .top-right-settings {
+    right: 8px;
+    padding: 0.3rem 0.7rem;
+    font-size: 0.78rem;
+  }
+
+  .key-badge {
+    font-size: 0.72em;
+    min-width: 1.4em;
+    height: 1.4em;
+  }
+
+  /* Screen 1: Start Screen */
+  #screen-start {
+    padding-top: 0.25rem;
+    padding-bottom: 0.45rem;
+    justify-content: space-between;
+  }
+
+  .game-logo {
+    height: 31vh;
+    max-height: 140px;
+    margin: 0;
+  }
+
+  .speech-bubble {
+    top: 12vh;
+    font-size: 0.78rem;
+    padding: 0.28rem 0.75rem;
+    border-width: 3px;
+  }
+
+  .bubble-left { left: 4vw; }
+  .bubble-right { right: 4vw; }
+
+  .hands-hero-wrap {
+    max-height: 30vh;
+  }
+
+  .hands-hero {
+    height: 29vh;
+    max-height: 132px;
+  }
+
+  .start-cta-group {
+    gap: 0.3rem;
+  }
+
+  .start-cta-group .arcade-pill {
+    min-width: 195px;
+    padding: 0.42rem 1.2rem;
+    font-size: 1rem;
+  }
+
+  .round-icon-row {
+    gap: 0.7rem;
+  }
+
+  .round-icon-row .round-btn {
+    width: 38px;
+    height: 38px;
+  }
+
+  /* Screen 2: Loading Screen */
+  .logo-loading {
+    height: 34vh;
+    max-height: 155px;
+    margin: 0;
+  }
+
+  .loading-center {
+    width: min(440px, 78vw);
+    gap: 0.25rem;
+  }
+
+  .loading-center h2 {
+    font-size: 1.3rem;
+  }
+
+  .progress-shell {
+    height: 22px;
+    border-width: 3px;
+  }
+
+  .tip-banner {
+    padding: 0.3rem 1rem;
+    font-size: 0.78rem;
+  }
+
+  /* Screen 3: Menu & Modals */
+  #screen-menu {
+    gap: 0.75rem;
+  }
+
+  .ribbon-header {
+    padding: 0.15rem 1.8rem;
+  }
+
+  .ribbon-header h1 {
+    font-size: 1.65rem;
+  }
+
+  .menu-stack {
+    width: min(400px, 70vw);
+    gap: 0.5rem;
+  }
+
+  .menu-bar {
+    padding: 0.4rem 1rem;
+    font-size: 1rem;
+  }
+
+  .bar-sep {
+    height: 20px;
+    margin: 0 0.6rem;
+  }
+
+  .mode-panel,
+  .info-panel {
+    width: min(440px, 84vw);
+    padding: 1.1rem 1rem 0.85rem;
+  }
+
+  .mode-row {
+    padding: 0.45rem 0.95rem;
+    font-size: 0.98rem;
+  }
+
+  .info-body {
+    max-height: 58vh;
+    font-size: 0.84rem;
+  }
+
+  /* Screen: How to Play (compact) */
+  .howto-panel {
+    width: min(560px, 88vw);
+    padding: 1.5rem 1rem 0.75rem;
+  }
+
+  .howto-pages {
+    min-height: 145px;
+  }
+
+  .howto-hand {
+    height: 92px;
+  }
+
+  .howto-hand-sm {
+    height: 68px;
+  }
+
+  .howto-footer {
+    margin-top: 0.5rem;
+  }
+
+  .howto-footer .arcade-pill {
+    padding: 0.35rem 1.2rem;
+    font-size: 0.92rem;
+  }
+
+  /* Screen 4: Settings Panel */
+  .settings-panel {
+    width: min(590px, 88vw);
+    padding: 1.1rem 1.1rem 0.75rem;
+  }
+
+  .settings-rows {
+    gap: 0.42rem;
+  }
+
+  .setting-item {
+    grid-template-columns: 34px 120px 20px 1fr 44px;
+    gap: 0.4rem;
+  }
+
+  .setting-badge {
+    width: 32px;
+    height: 32px;
+    font-size: 0.92rem;
+  }
+
+  .setting-label,
+  .setting-percent {
+    font-size: 0.88rem;
+  }
+
+  .toggles-grid {
+    gap: 0.6rem;
+  }
+
+  .settings-credits-box {
+    padding: 0.35rem 0.7rem;
+  }
+
+  .credits-title {
+    font-size: 0.85rem;
+    margin-bottom: 0.1rem;
+  }
+
+  .credits-line {
+    font-size: 0.75rem;
+    line-height: 1.25;
+  }
+
+  .settings-footer {
+    margin-top: 0.55rem;
+    gap: 0.85rem;
+  }
+
+  .settings-footer .arcade-pill {
+    padding: 0.35rem 1.1rem;
+    font-size: 0.88rem;
+  }
+
+  /* Screen 5: Coin Toss */
+  #screen-toss {
+    padding-top: 0.3rem;
+    padding-bottom: 0.4rem;
+  }
+
+  .toss-ribbon-img {
+    height: 16vh;
+    max-height: 76px;
+  }
+
+  .coin-3d {
+    width: 145px;
+    height: 145px;
+  }
+
+  .toss-glow {
+    height: 300px;
+  }
+
+  .toss-msg-pill {
+    padding: 0.3rem 1.4rem;
+    border-width: 3px;
+  }
+
+  .toss-panel-text {
+    font-size: 0.95rem;
+  }
+
+  .toss-actions {
+    min-height: 58px;
+  }
+
+  .img-action-btn img {
+    height: 56px;
+  }
+
+  /* Screen 6: Main Game Arena */
+  #screen-game {
+    padding-top: 0.35rem;
+    padding-bottom: 0.35rem;
+  }
+
+  .arena-hud {
+    padding: 0 118px 0 46px;
+    gap: 0.3rem;
+  }
+
+  .hud-pill {
+    padding: 0.22rem 0.7rem;
+    font-size: 0.76rem;
+    border-width: 2.5px;
+  }
+
+  .arena-stage {
+    padding: 0 0.75rem;
+  }
+
+  .hand-sprite {
+    height: 38vh;
+    max-height: 175px;
+  }
+
+  .hand-tag {
+    padding: 0.2rem 0.95rem;
+    font-size: 0.88rem;
+    border-width: 2.5px;
+    margin-top: -0.45rem;
+  }
+
+  .countdown-text {
+    font-size: 2.6rem;
+  }
+
+  .arena-controls {
+    width: min(640px, 94vw);
+    gap: 0.25rem;
+  }
+
+  .arena-status {
+    padding: 0.22rem 1.1rem;
+    font-size: 0.86rem;
+    border-width: 2.5px;
+  }
+
+  .glossy-numpad {
+    gap: 0.35rem;
+  }
+
+  .arcade-num-btn {
+    height: 44px;
+    font-size: 1.15rem;
+  }
+
+  /* Hide desktop keyboard hints on small touch screens to save vertical room */
+  .arena-key-hint {
+    display: none;
+  }
+
+  /* Screen 7: Result Screen */
+  #screen-result {
+    gap: 0.45rem;
+  }
+
+  .result-banner-img {
+    height: 22vh;
+    max-height: 100px;
+  }
+
+  .css-timed-banner {
+    padding: 0.28rem 1.6rem;
+  }
+
+  .css-timed-banner span {
+    font-size: 1.45rem;
+  }
+
+  .result-card {
+    width: min(500px, 86vw);
+    padding: 0.75rem 1rem;
+  }
+
+  .result-margin {
+    font-size: 1rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .result-score-grid,
+  .result-timed-grid {
+    gap: 0.5rem;
+    margin-bottom: 0.65rem;
+  }
+
+  .score-box {
+    padding: 0.4rem;
+  }
+
+  .score-box strong {
+    font-size: 1.45rem;
+  }
+
+  .result-btn-row .arcade-pill {
+    padding: 0.38rem 1.15rem;
+    font-size: 0.92rem;
+  }
 }
