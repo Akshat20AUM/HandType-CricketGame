@@ -11,6 +11,7 @@ import {
   buildMatchRecord,
 } from './gameLogic.js';
 import {
+  setStorageAdapter,
   saveMatch,
   getMatches,
   getLifetimeStats,
@@ -18,6 +19,7 @@ import {
   getHasSeenHowToPlay,
   setHasSeenHowToPlay,
 } from '../src/storage/storage.js';
+import { createApiStorageAdapter } from '../src/storage/api.js';
 import { audio } from './audioManager.js';
 import {
   animateCoinFlip,
@@ -27,9 +29,28 @@ import {
   triggerRunSticker,
   triggerSixConfetti,
 } from './effects.js';
-import { ensurePlayer, uploadMatch } from './api.js';
 
-const router = new ScreenManager(['start', 'loading', 'menu', 'howto', 'settings', 'toss', 'game', 'result']);
+// Initialize offline-first storage adapter (opt-in sync queue + 5s timeout)
+let authExpiredNotice = false;
+const apiAdapter = createApiStorageAdapter({
+  onAuthExpired() {
+    authExpiredNotice = true;
+    updateOnlineSettingsStatus('Session expired — turn Online Saving off and on to rejoin.');
+  },
+});
+setStorageAdapter(apiAdapter);
+
+const router = new ScreenManager([
+  'start',
+  'loading',
+  'menu',
+  'howto',
+  'settings',
+  'toss',
+  'game',
+  'result',
+  'leaderboard',
+]);
 let activeSettings = { ...DEFAULT_SETTINGS };
 let draftSettings = { ...activeSettings };
 let previousScreenBeforeSettings = 'menu';
@@ -37,9 +58,6 @@ let previousScreenBeforeSettings = 'menu';
 applyReducedMotionClass(activeSettings.reducedMotion);
 audio.init(activeSettings);
 window.audio = audio;
-
-// Silently register an anonymous player if no token exists yet
-ensurePlayer().catch((err) => console.warn('Offline mode:', err.message));
 
 // Hydrate saved settings asynchronously from storage.js on startup
 loadSettings().then((loaded) => {
@@ -50,6 +68,11 @@ loadSettings().then((loaded) => {
   renderSettingsControls(activeSettings);
 });
 
+// Try flushing any queued matches silently if already opted in
+if (apiAdapter.isOptedIn()) {
+  apiAdapter.flushQueue().catch(() => {});
+}
+
 // Match & Mode State
 let selectedMode = GAME_MODES.CLASSIC;
 let matchState = null;
@@ -57,6 +80,10 @@ let matchSaved = false;
 let pendingCpuRole = null;
 let isAnimatingTurn = false;
 let displayedScore = 0;
+
+// Leaderboard State
+let lbMode = 'classic';
+let lbPeriod = 'all';
 
 // Timed Mode Clock State
 let timedRafId = null;
@@ -75,7 +102,7 @@ document.addEventListener('click', (e) => {
 });
 
 // =========================================================
-// SETTINGS CONTROLS (Volume Sliders, Mute & Reduced Motion)
+// SETTINGS CONTROLS (Volume, Mute, Reduced Motion & Online)
 // =========================================================
 const sliderMusic = document.getElementById('slider-music');
 const sliderSfx = document.getElementById('slider-sfx');
@@ -83,6 +110,33 @@ const valMusic = document.getElementById('val-music');
 const valSfx = document.getElementById('val-sfx');
 const toggleMute = document.getElementById('toggle-mute');
 const toggleMotion = document.getElementById('toggle-motion');
+
+const toggleOnline = document.getElementById('toggle-online');
+const inputNickname = document.getElementById('input-nickname');
+const btnSaveNickname = document.getElementById('btn-save-nickname');
+const onlineSettingsStatus = document.getElementById('online-settings-status');
+const btnDeleteOnline = document.getElementById('btn-delete-online');
+const btnClearAllData = document.getElementById('btn-clear-all-data');
+
+function updateOnlineSettingsStatus(msg) {
+  if (onlineSettingsStatus) onlineSettingsStatus.textContent = msg;
+}
+
+function renderOnlineSettings() {
+  const optedIn = apiAdapter.isOptedIn();
+  const { nickname, token } = apiAdapter.getAuth();
+  syncToggleVisual(toggleOnline, optedIn);
+  if (inputNickname) inputNickname.value = nickname || '';
+  if (authExpiredNotice) {
+    updateOnlineSettingsStatus('Session expired — turn Online Saving off and on to rejoin.');
+  } else if (optedIn && token) {
+    updateOnlineSettingsStatus('Online saving is ON. Only nickname and match records are sent.');
+  } else if (optedIn) {
+    updateOnlineSettingsStatus('Online saving is ON (will register when connected).');
+  } else {
+    updateOnlineSettingsStatus('Offline only. Only your nickname and match records are sent when enabled.');
+  }
+}
 
 function updateSliderFill(slider, colorHex) {
   if (!slider) return;
@@ -109,6 +163,7 @@ function renderSettingsControls(settings) {
 
   updateSliderFill(sliderMusic, '#3ae028');
   updateSliderFill(sliderSfx, '#1ea8ff');
+  renderOnlineSettings();
 }
 
 function openSettingsFrom(origin) {
@@ -153,6 +208,67 @@ toggleMotion?.addEventListener('click', () => {
   syncToggleVisual(toggleMotion, draftSettings.reducedMotion);
 });
 
+toggleOnline?.addEventListener('click', async () => {
+  const nextEnabled = !apiAdapter.isOptedIn();
+  const desiredNick = inputNickname?.value.trim() || null;
+  authExpiredNotice = false;
+  try {
+    await apiAdapter.setOnlineEnabled(nextEnabled, desiredNick);
+    renderOnlineSettings();
+  } catch {
+    renderOnlineSettings();
+    updateOnlineSettingsStatus('Saved preference locally. Will connect when online.');
+  }
+});
+
+btnSaveNickname?.addEventListener('click', async () => {
+  const nick = inputNickname?.value.trim() || '';
+  if (nick.length < 3 || nick.length > 16) {
+    updateOnlineSettingsStatus('Nickname must be 3–16 characters.');
+    return;
+  }
+  try {
+    await apiAdapter.updateNickname(nick);
+    updateOnlineSettingsStatus(`Nickname saved: ${nick}`);
+  } catch {
+    updateOnlineSettingsStatus('Nickname saved locally (will sync when online).');
+  }
+});
+
+btnDeleteOnline?.addEventListener('click', async () => {
+  const ok = window.confirm('Delete your online player profile and all server-side match records?');
+  if (!ok) return;
+  try {
+    await apiAdapter.deleteOnlineData();
+    authExpiredNotice = false;
+    renderOnlineSettings();
+    updateOnlineSettingsStatus('Your online data has been deleted.');
+  } catch {
+    updateOnlineSettingsStatus('Could not reach server to delete online data. Try again later.');
+  }
+});
+
+btnClearAllData?.addEventListener('click', async () => {
+  const okLocal = window.confirm('Clear all local match history, stats, and saved settings?');
+  if (!okLocal) return;
+  let alsoOnline = false;
+  if (apiAdapter.getAuth().token) {
+    alsoOnline = window.confirm('Also delete your online leaderboard data from the server?');
+  }
+  try {
+    await apiAdapter.clearAll({ alsoDeleteOnline: alsoOnline });
+    authExpiredNotice = false;
+    activeSettings = { ...DEFAULT_SETTINGS };
+    draftSettings = { ...DEFAULT_SETTINGS };
+    applyReducedMotionClass(activeSettings.reducedMotion);
+    audio.applySettings(activeSettings);
+    renderSettingsControls(activeSettings);
+    updateOnlineSettingsStatus(alsoOnline ? 'Local and online data cleared.' : 'Local data cleared.');
+  } catch {
+    updateOnlineSettingsStatus('Local data cleared, but could not delete online data.');
+  }
+});
+
 document.getElementById('btn-reset-settings')?.addEventListener('click', () => {
   draftSettings = { ...DEFAULT_SETTINGS };
   renderSettingsControls(draftSettings);
@@ -170,6 +286,114 @@ document.getElementById('btn-apply-settings')?.addEventListener('click', async (
 document.getElementById('btn-settings-back')?.addEventListener('click', () => {
   audio.applySettings(activeSettings);
   returnFromSettings();
+});
+
+// =========================================================
+// OPT-IN LEADERBOARD PROMPT MODAL (SHOWN AFTER 1ST MATCH)
+// =========================================================
+const optInNickInput = document.getElementById('optin-nickname-input');
+
+function closeOptInModal() {
+  apiAdapter.markOptInPromptSeen();
+  router.closeModal('modal-opt-in');
+}
+
+document.getElementById('btn-optin-skip')?.addEventListener('click', closeOptInModal);
+document.getElementById('btn-optin-skip-x')?.addEventListener('click', closeOptInModal);
+
+document.getElementById('btn-optin-join')?.addEventListener('click', async () => {
+  const nick = optInNickInput?.value.trim() || null;
+  if (nick && (nick.length < 3 || nick.length > 16)) {
+    optInNickInput.focus();
+    return;
+  }
+  closeOptInModal();
+  try {
+    await apiAdapter.setOnlineEnabled(true, nick);
+    renderOnlineSettings();
+  } catch {
+    // Non-blocking: stays playable offline
+  }
+});
+
+// =========================================================
+// LEADERBOARD SCREEN
+// =========================================================
+const lbStateBox = document.getElementById('lb-state-box');
+const lbListWrap = document.getElementById('lb-list-wrap');
+const lbTbody = document.getElementById('lb-tbody');
+const lbMyRank = document.getElementById('lb-my-rank');
+
+async function loadLeaderboardView() {
+  if (!lbStateBox || !lbListWrap || !lbTbody || !lbMyRank) return;
+  lbStateBox.hidden = false;
+  lbListWrap.hidden = true;
+  lbMyRank.hidden = true;
+  lbStateBox.textContent = 'Loading leaderboard...';
+
+  try {
+    const data = await apiAdapter.fetchLeaderboard(lbMode, lbPeriod);
+    const entries = Array.isArray(data.entries) ? data.entries : [];
+    const myPlayerId = apiAdapter.getAuth().playerId;
+
+    if (data.myRank != null) {
+      lbMyRank.hidden = false;
+      lbMyRank.textContent = `Your rank: #${data.myRank}`;
+    } else if (authExpiredNotice) {
+      lbMyRank.hidden = false;
+      lbMyRank.textContent = 'Not registered — enable Online Saving in Settings to appear on the board.';
+    }
+
+    if (entries.length === 0) {
+      lbStateBox.textContent = 'No scores yet for this mode and period. Be the first!';
+      return;
+    }
+
+    lbTbody.innerHTML = entries
+      .map((row) => {
+        const isMe = myPlayerId && row.player_id === myPlayerId;
+        const safeName = String(row.nickname || 'Player')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+        return `
+          <tr class="${isMe ? 'lb-row-me' : ''}">
+            <td>#${row.rank}</td>
+            <td>${safeName}${isMe ? ' (You)' : ''}</td>
+            <td>${row.score}</td>
+          </tr>
+        `;
+      })
+      .join('');
+
+    lbStateBox.hidden = true;
+    lbListWrap.hidden = false;
+  } catch {
+    lbStateBox.textContent = 'Offline — could not load leaderboard right now. Your matches are still saved locally.';
+  }
+}
+
+document.getElementById('btn-open-leaderboard')?.addEventListener('click', () => {
+  router.show('leaderboard');
+  loadLeaderboardView();
+});
+
+document.getElementById('btn-lb-back')?.addEventListener('click', () => router.show('menu'));
+
+document.querySelectorAll('[data-lb-mode]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    lbMode = btn.dataset.lbMode;
+    document.querySelectorAll('[data-lb-mode]').forEach((b) => b.classList.toggle('is-active', b === btn));
+    loadLeaderboardView();
+  });
+});
+
+document.querySelectorAll('[data-lb-period]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    lbPeriod = btn.dataset.lbPeriod;
+    document.querySelectorAll('[data-lb-period]').forEach((b) => b.classList.toggle('is-active', b === btn));
+    loadLeaderboardView();
+  });
 });
 
 // =========================================================
@@ -475,12 +699,8 @@ async function persistCompletedMatchOnce(state, matchResult) {
 
   const priorBest = state.mode === GAME_MODES.TIMED ? await getBestScore(GAME_MODES.TIMED) : 0;
   const record = buildMatchRecord(state, matchResult);
+  // apiAdapter saves locally first, then silently queues/syncs if opted in
   await saveMatch(record);
-
-  // Sync to FastAPI backend (non-blocking; game still works offline)
-  uploadMatch(record)
-    .then((res) => console.log('Synced match:', res.id, 'duplicate:', res.duplicate))
-    .catch((err) => console.warn('Saved locally only:', err.message));
 
   if (state.mode === GAME_MODES.TIMED) {
     const updatedBest = Math.max(priorBest, state.playerScore);
@@ -842,7 +1062,7 @@ document.getElementById('btn-game-exit')?.addEventListener('click', () => {
 });
 
 // =========================================================
-// RESULT SCREEN (CLASSIC, SUPER OVER & TIMED SCORE SUMMARY)
+// RESULT SCREEN (CLASSIC, SUPER OVER, TIMED & RANK BADGE)
 // =========================================================
 function showResultScreen(result) {
   const bannerImg = document.getElementById('img-result-banner');
@@ -850,6 +1070,9 @@ function showResultScreen(result) {
   const timedBanner = document.getElementById('css-timed-banner');
   const versusGrid = document.getElementById('result-versus-grid');
   const timedGrid = document.getElementById('result-timed-grid');
+  const rankBadge = document.getElementById('result-rank-badge');
+
+  if (rankBadge) rankBadge.hidden = true;
 
   if (result.mode === GAME_MODES.TIMED) {
     bannerImg.hidden = true;
@@ -894,6 +1117,22 @@ function showResultScreen(result) {
 
   document.getElementById('result-margin-text').textContent = result.margin;
   router.show('result');
+
+  // Show opt-in prompt once after first finished match
+  if (!apiAdapter.hasSeenOptInPrompt() && !apiAdapter.isOptedIn()) {
+    router.openModal('modal-opt-in');
+  } else if (apiAdapter.isOptedIn() && rankBadge) {
+    // Non-blocking rank lookup after background sync
+    apiAdapter
+      .fetchLeaderboard(result.mode, 'all')
+      .then((board) => {
+        if (board && board.myRank != null) {
+          rankBadge.textContent = `Global Rank: #${board.myRank}`;
+          rankBadge.hidden = false;
+        }
+      })
+      .catch(() => {});
+  }
 }
 
 document.getElementById('btn-play-again')?.addEventListener('click', () => {

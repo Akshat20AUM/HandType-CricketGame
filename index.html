@@ -123,6 +123,13 @@
           <span class="bar-chevron">›</span>
         </button>
 
+        <button id="btn-open-leaderboard" type="button" class="menu-bar bar-orange">
+          <span class="bar-icon">🏅</span>
+          <span class="bar-sep"></span>
+          <span class="bar-label">Leaderboard</span>
+          <span class="bar-chevron">›</span>
+        </button>
+
         <button id="btn-open-howto" type="button" class="menu-bar bar-blue">
           <span class="bar-icon">📖</span>
           <span class="bar-sep"></span>
@@ -276,7 +283,7 @@
     </div>
 
     <!-- =========================================================
-         SCREEN 4: SETTINGS SCREEN (Includes Reduced Motion)
+         SCREEN 4: SETTINGS SCREEN (Includes Reduced Motion & Online)
          ========================================================= -->
     <section id="screen-settings" class="screen" hidden aria-label="Settings Screen">
       <button id="btn-settings-back" type="button" class="round-btn round-blue top-left-back" aria-label="Back">
@@ -326,6 +333,37 @@
               <button id="toggle-motion" type="button" role="switch" aria-checked="false" aria-labelledby="motion-label" class="arcade-toggle">
                 <span class="toggle-knob"></span>
                 <span class="toggle-text">OFF</span>
+              </button>
+            </div>
+          </div>
+
+          <hr class="cream-divider" />
+
+          <!-- Online Leaderboard (Opt-in) -->
+          <div class="online-settings-block">
+            <div class="toggle-pair">
+              <div class="round-btn round-blue setting-badge" aria-hidden="true">🌐</div>
+              <span id="online-label" class="setting-label">Online Saving</span>
+              <button id="toggle-online" type="button" role="switch" aria-checked="false" aria-labelledby="online-label" class="arcade-toggle">
+                <span class="toggle-knob"></span>
+                <span class="toggle-text">OFF</span>
+              </button>
+            </div>
+
+            <div class="setting-item online-nickname-row">
+              <label for="input-nickname" class="setting-label">Nickname</label>
+              <input id="input-nickname" type="text" maxlength="16" placeholder="Player_123" class="arcade-text-input" />
+              <button id="btn-save-nickname" type="button" class="arcade-pill pill-blue pill-sm">Save</button>
+            </div>
+
+            <p id="online-settings-status" class="online-status-note">Offline only. Only your nickname and match records are sent when enabled.</p>
+
+            <div class="online-danger-row">
+              <button id="btn-delete-online" type="button" class="arcade-pill pill-red pill-sm">
+                Delete Online Data
+              </button>
+              <button id="btn-clear-all-data" type="button" class="arcade-pill pill-slate pill-sm">
+                Clear My Data
               </button>
             </div>
           </div>
@@ -510,6 +548,7 @@
 
       <div class="cream-panel result-card">
         <p id="result-margin-text" class="result-margin">You won by 12 runs!</p>
+        <p id="result-rank-badge" class="result-rank-badge" hidden></p>
 
         <!-- Standard 2-Box Score Grid (Classic & Super Over) -->
         <div id="result-versus-grid" class="result-score-grid">
@@ -553,6 +592,74 @@
         </div>
       </div>
     </section>
+
+    <!-- =========================================================
+         SCREEN 8: LEADERBOARD SCREEN
+         ========================================================= -->
+    <section id="screen-leaderboard" class="screen" hidden aria-label="Leaderboard Screen">
+      <button id="btn-lb-back" type="button" class="round-btn round-blue top-left-back" aria-label="Back to Menu">
+        <svg viewBox="0 0 24 24" class="icon-svg"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
+      </button>
+
+      <div class="ribbon-header ribbon-gold-red">
+        <h1>LEADERBOARD</h1>
+      </div>
+
+      <div class="cream-panel lb-panel">
+        <div class="lb-tabs-row">
+          <div class="lb-tab-group" role="tablist" aria-label="Mode">
+            <button type="button" class="lb-tab is-active" data-lb-mode="classic">Classic</button>
+            <button type="button" class="lb-tab" data-lb-mode="timed">Timed</button>
+            <button type="button" class="lb-tab" data-lb-mode="superover">Super Over</button>
+          </div>
+          <div class="lb-tab-group" role="tablist" aria-label="Period">
+            <button type="button" class="lb-tab is-active" data-lb-period="all">All Time</button>
+            <button type="button" class="lb-tab" data-lb-period="week">This Week</button>
+          </div>
+        </div>
+
+        <div id="lb-my-rank" class="lb-my-rank" hidden></div>
+
+        <div id="lb-state-box" class="lb-state-box">Loading leaderboard...</div>
+
+        <div id="lb-list-wrap" class="lb-list-wrap" hidden>
+          <table class="lb-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Player</th>
+                <th>Score</th>
+              </tr>
+            </thead>
+            <tbody id="lb-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         POPUP OVERLAY: OPT-IN LEADERBOARD PROMPT
+         ========================================================= -->
+    <div id="modal-opt-in" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="modal-optin-title">
+      <div class="cream-panel info-panel optin-panel">
+        <div class="panel-header-tab blue-tab">
+          <h2 id="modal-optin-title">Join the Online Leaderboard?</h2>
+        </div>
+        <button id="btn-optin-skip-x" type="button" class="round-btn round-red modal-close-btn" aria-label="Skip">✕</button>
+        <div class="info-body">
+          <p>
+            Turn on optional online saving to compete on the global leaderboard.
+            Only your <strong>nickname</strong> and <strong>match records</strong> are sent — no email or personal data.
+          </p>
+          <label for="optin-nickname-input" class="setting-label" style="display:block;margin:0.5rem 0 0.25rem;">Nickname (3–16 chars)</label>
+          <input id="optin-nickname-input" type="text" maxlength="16" placeholder="Player_123" class="arcade-text-input" style="width:100%;" />
+          <div class="settings-footer" style="margin-top:0.85rem;">
+            <button id="btn-optin-skip" type="button" class="arcade-pill pill-blue">Skip for now</button>
+            <button id="btn-optin-join" type="button" class="arcade-pill pill-green">Join Leaderboard</button>
+          </div>
+        </div>
+      </div>
+    </div>
   </main>
 
   <script type="module" src="js/app.js"></script>
