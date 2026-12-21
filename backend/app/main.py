@@ -1,3 +1,4 @@
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request
@@ -6,21 +7,29 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.config import settings
-from app.database import Base, engine
 from app.middleware import (
     BodySizeLimitMiddleware,
     RateLimitMiddleware,
     StructuredLoggingMiddleware,
     configure_logging,
 )
+from app.repositories import get_repository
 from app.routers import leaderboard, matches, players, stats
 from app.schemas import HealthResponse
+
+STORAGE_BACKEND = os.getenv("STORAGE_BACKEND", "sqlite").strip().lower()
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     configure_logging()
-    Base.metadata.create_all(bind=engine)
+    # Initialize SQLite tables only for local development (never on DynamoDB/Lambda)
+    if STORAGE_BACKEND == "sqlite":
+        from app.database import Base, engine
+
+        Base.metadata.create_all(bind=engine)
+    # Warm up repository selection
+    get_repository()
     yield
 
 
@@ -42,7 +51,10 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type"],
 )
 app.add_middleware(BodySizeLimitMiddleware)
-app.add_middleware(RateLimitMiddleware)
+# Use in-memory rate limiter only for local single-process SQLite runs;
+# on Lambda/DynamoDB, API Gateway throttling + DynamoDB TTL rate limits apply.
+if STORAGE_BACKEND == "sqlite":
+    app.add_middleware(RateLimitMiddleware)
 app.add_middleware(StructuredLoggingMiddleware)
 
 
