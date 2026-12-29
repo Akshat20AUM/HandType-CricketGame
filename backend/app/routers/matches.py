@@ -27,6 +27,10 @@ def _format_iso_utc(dt: datetime) -> str:
     return dt.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
+def _get_player_id(player) -> str:
+    return getattr(player, "id", None) or player.player_id
+
+
 @router.post("", response_model=MatchUploadResponse, status_code=status.HTTP_201_CREATED)
 def upload_match(
     payload: MatchRecordIn,
@@ -41,6 +45,7 @@ def upload_match(
         ) from exc
 
     played_at_iso = _format_iso_utc(played_at)
+    player_id = _get_player_id(player)
     repo = get_repo()
 
     match_dict = {
@@ -57,17 +62,27 @@ def upload_match(
         "balls": [b.model_dump() for b in payload.balls],
     }
 
-    saved = repo.save_match(player.id, match_dict)
-    duplicate = bool(saved.get("duplicate", False))
+    saved = repo.save_match(player_id, match_dict)
+    duplicate = bool(saved.get("duplicate", False)) if saved else False
 
     if not duplicate:
+        week_key = _current_week_key(played_at)
         repo.update_best_score(
-            player_id=player.id,
+            player_id=player_id,
             nickname=player.nickname,
             mode=payload.mode,
+            period="all",
             score=payload.playerScore,
             achieved_at=played_at_iso,
-            week_key=_current_week_key(played_at),
+        )
+        repo.update_best_score(
+            player_id=player_id,
+            nickname=player.nickname,
+            mode=payload.mode,
+            period="week",
+            score=payload.playerScore,
+            achieved_at=played_at_iso,
+            week_key=week_key,
         )
 
     return MatchUploadResponse(
@@ -86,7 +101,8 @@ def upload_match(
 
 @router.get("/me", response_model=list[MatchRecordOut])
 def get_my_matches(player=Depends(get_current_player)):
-    matches = get_repo().list_matches(player.id, limit=MAX_STORED_MATCHES)
+    player_id = _get_player_id(player)
+    matches = get_repo().list_matches(player_id, limit=MAX_STORED_MATCHES)
 
     return [
         MatchRecordOut(

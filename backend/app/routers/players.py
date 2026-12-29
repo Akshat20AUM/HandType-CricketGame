@@ -42,11 +42,11 @@ def create_player(payload: PlayerCreateRequest | None = None):
         nickname=nickname,
         token_hash=hash_token(raw_token),
         created_at=created_at,
-    )
+    ) or {}
 
     return PlayerCreateResponse(
-        player_id=created["id"],
-        nickname=created["nickname"],
+        player_id=created.get("id") or created.get("player_id") or player_id,
+        nickname=created.get("nickname") or nickname,
         token=raw_token,
     )
 
@@ -69,9 +69,9 @@ def update_my_nickname(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Player not found.")
 
     return PlayerResponse(
-        player_id=updated["id"],
-        nickname=updated["nickname"],
-        created_at=updated["created_at"],
+        player_id=updated.get("id") or updated.get("player_id") or player.id,
+        nickname=updated.get("nickname") or nickname,
+        created_at=updated.get("created_at") or player.created_at,
     )
 
 
