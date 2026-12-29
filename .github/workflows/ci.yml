@@ -6,17 +6,14 @@ on:
   push:
     branches: [main]
 
-# Minimal default permissions: CI only reads code, never writes or assumes AWS roles.
 permissions:
   contents: read
 
-# Cancel older CI runs on the same PR/branch when a new commit is pushed.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:
-  # Single variable controlling the maximum allowed frontend build size (20 MB).
   MAX_BUILD_SIZE_MB: 20
 
 jobs:
@@ -31,7 +28,6 @@ jobs:
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '20'
-          cache: 'npm'
 
       - name: Install dependencies (if package-lock.json exists)
         run: |
@@ -49,10 +45,9 @@ jobs:
 
       - name: Build frontend
         run: |
-          if npm run | grep -q " build"; then
+          if [ -f package.json ] && npm run | grep -q " build"; then
             npm run build
           else
-            # Fallback for vanilla HTML/CSS/JS repos without a bundler build step
             mkdir -p dist
             cp -r index.html css js src assets dist/ 2>/dev/null || true
           fi
@@ -63,8 +58,8 @@ jobs:
           [ -d "$BUILD_DIR" ] || { echo "Build directory $BUILD_DIR not found"; exit 1; }
           SIZE_BYTES=$(du -sb "$BUILD_DIR" | awk '{print $1}')
           LIMIT_BYTES=$((MAX_BUILD_SIZE_MB * 1024 * 1024))
-          SIZE_MB=$(awk "BEGIN {printf \"\%.2f\", $SIZE_BYTES / (1024 * 1024)}")
-          echo "Build size: ${SIZE_MB} MB (limit:${MAX_BUILD_SIZE_MB} MB)"
+          SIZE_MB=$(awk "BEGIN {printf \"%.2f\", $SIZE_BYTES / (1024 * 1024)}")
+          echo "Build size: ${SIZE_MB} MB (limit: ${MAX_BUILD_SIZE_MB} MB)"
           if [ "$SIZE_BYTES" -gt "$LIMIT_BYTES" ]; then
             echo "::error::Build size (${SIZE_MB} MB) exceeds limit (${MAX_BUILD_SIZE_MB} MB)!"
             exit 1
@@ -76,10 +71,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Runs the full pytest suite against both SQLite and DynamoDB (mocked/local) backends.
         storage: [sqlite, dynamodb]
     env:
       STORAGE_BACKEND: ${{ matrix.storage }}
+      DYNAMODB_TABLE_NAME: handtype-cricket-test
+      DYNAMODB_TABLE: handtype-cricket-test
+      AWS_DEFAULT_REGION: ap-south-1
+      AWS_ACCESS_KEY_ID: testing
+      AWS_SECRET_ACCESS_KEY: testing
     steps:
       - name: Checkout repository
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
