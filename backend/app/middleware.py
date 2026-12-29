@@ -1,5 +1,6 @@
 import json
 import logging
+import os
 import time
 from collections import deque
 from typing import Callable
@@ -107,9 +108,20 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         if auth_header.lower().startswith("bearer "):
             raw_token = auth_header[7:].strip()
             if raw_token:
-                # Hash the token before using it as an in-memory key; never log or store raw tokens
-                token_key = f"tok:{hash_token(raw_token)[:16]}"
-                if not rate_limiter.allow(token_key, settings.rate_limit_per_token_per_minute):
+                # Hash the token before using it as a key; never log or store raw tokens
+                token_hash = hash_token(raw_token)
+                backend = os.getenv("STORAGE_BACKEND", "sqlite").strip().lower()
+                if backend == "dynamodb":
+                    from app.dependencies import get_repo
+
+                    allowed = get_repo().check_rate_limit(
+                        token_hash, settings.rate_limit_per_token_per_minute
+                    )
+                else:
+                    allowed = rate_limiter.allow(
+                        f"tok:{token_hash[:16]}", settings.rate_limit_per_token_per_minute
+                    )
+                if not allowed:
                     return JSONResponse(
                         status_code=429,
                         content={"detail": "Rate limit exceeded for this player token. Please try again later."},

@@ -51,10 +51,8 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type"],
 )
 app.add_middleware(BodySizeLimitMiddleware)
-# Use in-memory rate limiter only for local single-process SQLite runs;
-# on Lambda/DynamoDB, API Gateway throttling + DynamoDB TTL rate limits apply.
-if STORAGE_BACKEND == "sqlite":
-    app.add_middleware(RateLimitMiddleware)
+# Uses in-memory token buckets on SQLite and DynamoDB TTL counters on DynamoDB
+app.add_middleware(RateLimitMiddleware)
 app.add_middleware(StructuredLoggingMiddleware)
 
 

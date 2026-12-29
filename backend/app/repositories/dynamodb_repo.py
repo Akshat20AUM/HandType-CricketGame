@@ -36,6 +36,7 @@ def _lb_sort_key(score: int, achieved_at: str, player_id: str) -> str:
 def _default_stats(player_id: str) -> Dict[str, Any]:
     return {
         "player_id": player_id,
+        "schemaVersion": 1,
         "totalMatches": 0,
         "byMode": {
             "classic": {"matches": 0, "wins": 0, "losses": 0, "draws": 0},
@@ -43,9 +44,11 @@ def _default_stats(player_id: str) -> Dict[str, Any]:
             "superover": {"matches": 0, "wins": 0, "losses": 0, "draws": 0},
         },
         "bestScore": {"classic": 0, "timed": 0, "superover": 0},
+        "currentNotOutStreak": 0,
         "longestNotOutStreak": 0,
         "pickCounts": {str(i): 0 for i in range(7)},
         "sixesScored": 0,
+        "foursScored": 0,
         "currentWinStreak": 0,
         "bestWinStreak": 0,
     }
@@ -228,36 +231,51 @@ class DynamoDBRepository:
         item = self.table.get_item(Key={"PK": f"PLAYER#{player_id}", "SK": "STATS"}).get("Item")
         if not item:
             return _default_stats(player_id)
-        return item["data"]
+        data = dict(item["data"])
+        data.setdefault("schemaVersion", 1)
+        data.setdefault("foursScored", 0)
+        data.setdefault("currentNotOutStreak", 0)
+        return data
 
     def _update_stats_for_match(self, player_id: str, match: Dict[str, Any]) -> None:
         stats = self.get_stats(player_id)
+        stats["schemaVersion"] = int(stats.get("schemaVersion", 1))
         mode = match.get("mode", "classic")
         if mode == "super_over":
             mode = "superover"
         if mode not in stats["byMode"]:
             mode = "classic"
 
-        stats["totalMatches"] += 1
-        stats["byMode"][mode]["matches"] += 1
+        stats["totalMatches"] = int(stats.get("totalMatches", 0)) + 1
+        stats["byMode"][mode]["matches"] = int(stats["byMode"][mode].get("matches", 0)) + 1
+
+        current_win_streak = int(stats.get("currentWinStreak", 0))
+        best_win_streak = int(stats.get("bestWinStreak", 0))
 
         result = match.get("result")
         if result == "won":
-            stats["byMode"][mode]["wins"] += 1
-            stats["currentWinStreak"] += 1
-            stats["bestWinStreak"] = max(stats["bestWinStreak"], stats["currentWinStreak"])
+            stats["byMode"][mode]["wins"] = int(stats["byMode"][mode].get("wins", 0)) + 1
+            current_win_streak += 1
+            best_win_streak = max(best_win_streak, current_win_streak)
         elif result == "lost":
-            stats["byMode"][mode]["losses"] += 1
-            stats["currentWinStreak"] = 0
+            stats["byMode"][mode]["losses"] = int(stats["byMode"][mode].get("losses", 0)) + 1
+            current_win_streak = 0
         elif result == "draw":
-            stats["byMode"][mode]["draws"] += 1
-            stats["currentWinStreak"] = 0
+            stats["byMode"][mode]["draws"] = int(stats["byMode"][mode].get("draws", 0)) + 1
+            current_win_streak = 0
+
+        stats["currentWinStreak"] = current_win_streak
+        stats["bestWinStreak"] = best_win_streak
 
         score = int(match.get("playerScore", 0))
         if score > int(stats["bestScore"].get(mode, 0)):
             stats["bestScore"][mode] = score
 
-        running_not_out = 0
+        running_not_out = int(stats.get("currentNotOutStreak", 0))
+        longest_not_out = int(stats.get("longestNotOutStreak", 0))
+        sixes_scored = int(stats.get("sixesScored", 0))
+        fours_scored = int(stats.get("foursScored", 0))
+
         for ball in match.get("balls", []):
             pick = ball.get("playerPick")
             if isinstance(pick, int) and 0 <= pick <= 6:
@@ -268,9 +286,17 @@ class DynamoDBRepository:
                     running_not_out = 0
                 else:
                     running_not_out += 1
-                    stats["longestNotOutStreak"] = max(stats["longestNotOutStreak"], running_not_out)
-                    if ball.get("runs") == 6:
-                        stats["sixesScored"] += 1
+                    longest_not_out = max(longest_not_out, running_not_out)
+                    runs = int(ball.get("runs", 0))
+                    if runs == 6:
+                        sixes_scored += 1
+                    elif runs == 4:
+                        fours_scored += 1
+
+        stats["currentNotOutStreak"] = running_not_out
+        stats["longestNotOutStreak"] = longest_not_out
+        stats["sixesScored"] = sixes_scored
+        stats["foursScored"] = fours_scored
 
         self.table.put_item(
             Item={
