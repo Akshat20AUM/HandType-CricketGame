@@ -1,0 +1,127 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+# Minimal default permissions: CI only reads code, never writes or assumes AWS roles.
+permissions:
+  contents: read
+
+# Cancel older CI runs on the same PR/branch when a new commit is pushed.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Single variable controlling the maximum allowed frontend build size (20 MB).
+  MAX_BUILD_SIZE_MB: 20
+
+jobs:
+  frontend:
+    name: Frontend Lint, Test & Size Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies (if package-lock.json exists)
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          elif [ -f package.json ]; then
+            npm install
+          fi
+
+      - name: Lint frontend
+        run: npm run lint --if-present
+
+      - name: Run frontend unit tests
+        run: npm test --if-present
+
+      - name: Build frontend
+        run: |
+          if npm run | grep -q " build"; then
+            npm run build
+          else
+            # Fallback for vanilla HTML/CSS/JS repos without a bundler build step
+            mkdir -p dist
+            cp -r index.html css js src assets dist/ 2>/dev/null || true
+          fi
+
+      - name: Enforce build size limit (${{ env.MAX_BUILD_SIZE_MB }} MB)
+        run: |
+          BUILD_DIR="dist"
+          [ -d "$BUILD_DIR" ] || { echo "Build directory $BUILD_DIR not found"; exit 1; }
+          SIZE_BYTES=$(du -sb "$BUILD_DIR" | awk '{print $1}')
+          LIMIT_BYTES=$((MAX_BUILD_SIZE_MB * 1024 * 1024))
+          SIZE_MB=$(awk "BEGIN {printf \"\%.2f\", $SIZE_BYTES / (1024 * 1024)}")
+          echo "Build size: ${SIZE_MB} MB (limit:${MAX_BUILD_SIZE_MB} MB)"
+          if [ "$SIZE_BYTES" -gt "$LIMIT_BYTES" ]; then
+            echo "::error::Build size (${SIZE_MB} MB) exceeds limit (${MAX_BUILD_SIZE_MB} MB)!"
+            exit 1
+          fi
+
+  backend:
+    name: Backend Tests (${{ matrix.storage }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Runs the full pytest suite against both SQLite and DynamoDB (mocked/local) backends.
+        storage: [sqlite, dynamodb]
+    env:
+      STORAGE_BACKEND: ${{ matrix.storage }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: backend/requirements*.txt
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          if [ -f requirements-dev.txt ]; then pip install -r requirements-dev.txt; fi
+
+      - name: Run pytest against ${{ matrix.storage }}
+        working-directory: backend
+        run: pytest -v
+
+  terraform:
+    name: Terraform Format & Validate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
+        with:
+          terraform_version: '1.9.8'
+
+      - name: Check formatting
+        working-directory: infra
+        run: terraform fmt -check -recursive
+
+      - name: Initialize without backend (syntax/provider validation only)
+        working-directory: infra
+        run: terraform init -backend=false
+
+      - name: Validate configuration
+        working-directory: infra
+        run: terraform validate
