@@ -25,3 +25,6 @@ venv/
 *.db
 dist/
 build/
+
+lambda_handtype_cricket.zip
+.build_lambda/

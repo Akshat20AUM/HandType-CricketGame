@@ -1,9 +1,22 @@
-from fastapi import Depends, HTTPException, Request, status
-from sqlalchemy.orm import Session
+import os
+from functools import lru_cache
+from types import SimpleNamespace
 
-from app.database import get_db
-from app.models import Player
+from fastapi import Depends, HTTPException, Request, status
+
+from app.repositories.dynamodb_repo import DynamoDBRepository
 from app.security import hash_token
+
+
+@lru_cache(maxsize=1)
+def get_repo() -> DynamoDBRepository:
+    table_name = os.environ.get("DYNAMODB_TABLE_NAME") or os.environ.get("DYNAMODB_TABLE", "")
+    if not table_name:
+        raise RuntimeError(
+            "Missing DynamoDB table name. Set DYNAMODB_TABLE_NAME or DYNAMODB_TABLE in Lambda env vars."
+        )
+    region_name = os.environ.get("AWS_REGION", "ap-south-1")
+    return DynamoDBRepository(table_name=table_name, region_name=region_name)
 
 
 def _extract_bearer_token(request: Request) -> str | None:
@@ -17,10 +30,7 @@ def _extract_bearer_token(request: Request) -> str | None:
     return token or None
 
 
-def get_current_player(
-    request: Request,
-    db: Session = Depends(get_db),
-) -> Player:
+def get_current_player(request: Request):
     token = _extract_bearer_token(request)
     if not token:
         raise HTTPException(
@@ -30,24 +40,24 @@ def get_current_player(
         )
 
     token_hash = hash_token(token)
-    player = db.query(Player).filter(Player.token_hash == token_hash).first()
-    if player is None:
+    player_data = get_repo().get_player_by_token_hash(token_hash)
+    if not player_data:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid player token.",
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    return player
+    return SimpleNamespace(**player_data)
 
 
-def get_optional_player(
-    request: Request,
-    db: Session = Depends(get_db),
-) -> Player | None:
+def get_optional_player(request: Request):
     token = _extract_bearer_token(request)
     if not token:
         return None
 
     token_hash = hash_token(token)
-    return db.query(Player).filter(Player.token_hash == token_hash).first()
+    player_data = get_repo().get_player_by_token_hash(token_hash)
+    if not player_data:
+        return None
+    return SimpleNamespace(**player_data)

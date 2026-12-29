@@ -1,13 +1,9 @@
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import func
-from sqlalchemy.orm import Session
 
-from app.database import get_db
-from app.dependencies import get_optional_player
-from app.models import MatchScoreEntry, Player
+from app.dependencies import get_optional_player, get_repo
 from app.schemas import (
     CallerRankOut,
     LeaderboardEntryOut,
@@ -18,52 +14,43 @@ from app.schemas import (
 router = APIRouter(prefix="/leaderboard", tags=["leaderboard"])
 
 
+def _current_week_key() -> str:
+    now = datetime.now(timezone.utc)
+    iso_year, iso_week, _ = now.isocalendar()
+    return f"{iso_year}-W{iso_week:02d}"
+
+
 @router.get("", response_model=LeaderboardResponse)
 def get_leaderboard(
     mode: ModeType = Query(..., description="Game mode: classic, timed, or superover"),
     period: Literal["all", "week"] = Query("all", description="Time period: all or week"),
-    caller: Player | None = Depends(get_optional_player),
-    db: Session = Depends(get_db),
+    caller=Depends(get_optional_player),
 ):
-    best_per_player = db.query(
-        MatchScoreEntry.player_id.label("player_id"),
-        func.max(MatchScoreEntry.score).label("best_score"),
-    ).filter(MatchScoreEntry.mode == mode)
+    repo = get_repo()
+    caller_id = getattr(caller, "id", None) if caller else None
+    week_key = _current_week_key() if period == "week" else None
 
-    if period == "week":
-        cutoff = datetime.now(timezone.utc) - timedelta(days=7)
-        best_per_player = best_per_player.filter(MatchScoreEntry.played_at >= cutoff)
-
-    best_subq = best_per_player.group_by(MatchScoreEntry.player_id).subquery()
-
-    rows = (
-        db.query(
-            Player.id,
-            Player.nickname,
-            best_subq.c.best_score,
-        )
-        .join(best_subq, Player.id == best_subq.c.player_id)
-        .order_by(best_subq.c.best_score.desc(), Player.created_at.asc(), Player.id.asc())
-        .all()
+    result = repo.get_leaderboard(
+        mode=mode,
+        period=period,
+        week_key=week_key,
+        limit=20,
+        player_id=caller_id,
     )
 
-    entries: list[LeaderboardEntryOut] = []
-    my_rank: CallerRankOut | None = None
+    entries = [
+        LeaderboardEntryOut(rank=e["rank"], nickname=e["nickname"], score=e["score"])
+        for e in result["entries"]
+    ]
 
-    for idx, (player_id, nickname, score) in enumerate(rows, start=1):
-        if idx <= 20:
-            entries.append(
-                LeaderboardEntryOut(
-                    rank=idx,
-                    nickname=nickname,
-                    score=score,
-                )
-            )
-        if caller is not None and player_id == caller.id:
+    my_rank = None
+    if result.get("myRank") is not None and caller_id is not None:
+        match = next((e for e in result["entries"] if e["player_id"] == caller_id), None)
+        if match:
             my_rank = CallerRankOut(
-                rank=idx,
-                nickname=nickname,
-                score=score,
+                rank=match["rank"],
+                nickname=match["nickname"],
+                score=match["score"],
             )
 
     return LeaderboardResponse(
