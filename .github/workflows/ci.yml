@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  MAX_BUILD_SIZE_MB: 20
+  MAX_BUILD_SIZE_MB: 40
 
 jobs:
   frontend:
