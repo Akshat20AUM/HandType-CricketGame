@@ -1,0 +1,43 @@
+import os
+import boto3
+import pytest
+
+
+@pytest.fixture(scope="session", autouse=True)
+def mock_dynamodb_table():
+    if os.getenv("STORAGE_BACKEND", "sqlite").strip().lower() != "dynamodb":
+        yield
+        return
+
+    from moto import mock_aws
+
+    table_name = os.getenv("DYNAMODB_TABLE_NAME") or os.getenv("DYNAMODB_TABLE", "handtype-cricket-test")
+    region = os.getenv("AWS_DEFAULT_REGION", "ap-south-1")
+
+    with mock_aws():
+        dynamodb = boto3.resource("dynamodb", region_name=region)
+        dynamodb.create_table(
+            TableName=table_name,
+            KeySchema=[
+                {"AttributeName": "PK", "KeyType": "HASH"},
+                {"AttributeName": "SK", "KeyType": "RANGE"},
+            ],
+            AttributeDefinitions=[
+                {"AttributeName": "PK", "AttributeType": "S"},
+                {"AttributeName": "SK", "AttributeType": "S"},
+                {"AttributeName": "GSI1PK", "AttributeType": "S"},
+                {"AttributeName": "GSI1SK", "AttributeType": "S"},
+            ],
+            GlobalSecondaryIndexes=[
+                {
+                    "IndexName": "GSI1",
+                    "KeySchema": [
+                        {"AttributeName": "GSI1PK", "KeyType": "HASH"},
+                        {"AttributeName": "GSI1SK", "KeyType": "RANGE"},
+                    ],
+                    "Projection": {"ProjectionType": "ALL"},
+                }
+            ],
+            BillingMode="PAY_PER_REQUEST",
+        )
+        yield
