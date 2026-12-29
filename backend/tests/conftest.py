@@ -3,17 +3,24 @@ import boto3
 import pytest
 
 
-@pytest.fixture(scope="session", autouse=True)
-def mock_dynamodb_table():
+@pytest.fixture(autouse=True)
+def mock_dynamodb_table(request):
     if os.getenv("STORAGE_BACKEND", "sqlite").strip().lower() != "dynamodb":
         yield
         return
 
+    # test_repositories_dual.py manages its own mocked DynamoDB table
+    if request.node.path.name == "test_repositories_dual.py":
+        yield
+        return
+
     from moto import mock_aws
+    from app.dependencies import get_repo
 
     table_name = os.getenv("DYNAMODB_TABLE_NAME") or os.getenv("DYNAMODB_TABLE", "handtype-cricket-test")
     region = os.getenv("AWS_DEFAULT_REGION", "ap-south-1")
 
+    get_repo.cache_clear()
     with mock_aws():
         dynamodb = boto3.resource("dynamodb", region_name=region)
         dynamodb.create_table(
@@ -40,4 +47,7 @@ def mock_dynamodb_table():
             ],
             BillingMode="PAY_PER_REQUEST",
         )
-        yield
+        try:
+            yield
+        finally:
+            get_repo.cache_clear()

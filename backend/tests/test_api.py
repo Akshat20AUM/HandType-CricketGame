@@ -19,19 +19,26 @@ os.environ["BLOCKLIST_PATH"] = str(BACKEND_DIR / "app" / "blocklist.txt")
 
 from app.config import settings
 from app.database import Base, SessionLocal, engine
+from app.dependencies import get_repo
 from app.main import app
 from app.middleware import rate_limiter
 from app.models import Match, MatchScoreEntry, Player
 from app.security import hash_token
 
 
+def _is_dynamodb() -> bool:
+    return os.getenv("STORAGE_BACKEND", "sqlite").strip().lower() == "dynamodb"
+
+
 @pytest.fixture(autouse=True)
 def reset_db_and_limits():
-    Base.metadata.drop_all(bind=engine)
-    Base.metadata.create_all(bind=engine)
+    if not _is_dynamodb():
+        Base.metadata.drop_all(bind=engine)
+        Base.metadata.create_all(bind=engine)
     rate_limiter.reset()
     yield
-    Base.metadata.drop_all(bind=engine)
+    if not _is_dynamodb():
+        Base.metadata.drop_all(bind=engine)
 
 
 @pytest.fixture
@@ -115,14 +122,20 @@ def test_player_creation_and_token_hashing(client: TestClient):
     assert data["nickname"] == "Striker 07"
     assert len(data["token"]) >= 32
 
-    db = SessionLocal()
-    try:
-        player = db.query(Player).filter(Player.id == data["player_id"]).first()
-        assert player is not None
-        assert player.token_hash != data["token"]
-        assert player.token_hash == hash_token(data["token"])
-    finally:
-        db.close()
+    if _is_dynamodb():
+        repo = get_repo()
+        assert repo.get_player_by_id(data["player_id"]) is not None
+        assert repo.get_player_by_token_hash(data["token"]) is None
+        assert repo.get_player_by_token_hash(hash_token(data["token"])) is not None
+    else:
+        db = SessionLocal()
+        try:
+            player = db.query(Player).filter(Player.id == data["player_id"]).first()
+            assert player is not None
+            assert player.token_hash != data["token"]
+            assert player.token_hash == hash_token(data["token"])
+        finally:
+            db.close()
 
 
 def test_auth_failures(client: TestClient):
@@ -283,13 +296,18 @@ def test_delete_player_cascades_all_data(client: TestClient):
     assert client.delete("/players/me", headers=_auth(token)).status_code == 204
     assert client.get("/stats/me", headers=_auth(token)).status_code == 401
 
-    db = SessionLocal()
-    try:
-        assert db.query(Player).filter(Player.id == player_id).count() == 0
-        assert db.query(Match).filter(Match.player_id == player_id).count() == 0
-        assert db.query(MatchScoreEntry).filter(MatchScoreEntry.player_id == player_id).count() == 0
-    finally:
-        db.close()
+    if _is_dynamodb():
+        repo = get_repo()
+        assert repo.get_player_by_id(player_id) is None
+        assert repo.list_matches(player_id) == []
+    else:
+        db = SessionLocal()
+        try:
+            assert db.query(Player).filter(Player.id == player_id).count() == 0
+            assert db.query(Match).filter(Match.player_id == player_id).count() == 0
+            assert db.query(MatchScoreEntry).filter(MatchScoreEntry.player_id == player_id).count() == 0
+        finally:
+            db.close()
 
 
 def test_rate_limiting(client: TestClient, monkeypatch):
