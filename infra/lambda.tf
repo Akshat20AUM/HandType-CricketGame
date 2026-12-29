@@ -63,23 +63,23 @@ resource "aws_iam_role_policy" "lambda" {
 }
 
 resource "aws_lambda_function" "api" {
-  function_name                  = "${local.name_prefix}-api"
-  role                           = aws_iam_role.lambda.arn
-  runtime                        = "python3.12"
-  architectures                  = ["arm64"]
-  handler = "app.lambda_handler.handler"
-  s3_bucket                      = aws_s3_bucket.game.id
-  s3_key                         = aws_s3_object.lambda_zip.key
-  source_code_hash               = filebase64sha256(var.lambda_zip_path)
-  memory_size                    = 256
-  timeout                        = 10
+  function_name    = "${local.name_prefix}-api"
+  role             = aws_iam_role.lambda.arn
+  runtime          = "python3.12"
+  architectures    = ["arm64"]
+  handler          = "app.lambda_handler.handler"
+  s3_bucket        = aws_s3_bucket.game.id
+  s3_key           = aws_s3_object.lambda_zip.key
+  source_code_hash = filebase64sha256(var.lambda_zip_path)
+  memory_size      = 256
+  timeout          = 10
 
   environment {
     variables = {
       STORAGE_BACKEND     = "dynamodb"
       DYNAMODB_TABLE_NAME = aws_dynamodb_table.game.name
       ENVIRONMENT         = var.environment
-      ALLOWED_ORIGINS        = "https://${aws_cloudfront_distribution.game.domain_name}"
+      ALLOWED_ORIGINS     = "https://${aws_cloudfront_distribution.game.domain_name}"
     }
   }
 
