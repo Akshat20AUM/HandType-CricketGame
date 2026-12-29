@@ -85,7 +85,7 @@ def _match_to_dict(match: Match) -> Dict[str, Any]:
             }
             for b in (match.balls or [])
         ],
-
+    }
 
 class SQLiteRepository(Repository):
     """SQLite/SQLAlchemy implementation of the Repository interface."""
