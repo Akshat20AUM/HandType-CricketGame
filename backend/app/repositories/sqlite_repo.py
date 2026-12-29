@@ -73,6 +73,7 @@ def _match_to_dict(match: Match) -> Dict[str, Any]:
         "date": match.played_at.isoformat() if match.played_at else "",
         "balls": [
             {
+                "matchId": b.match_id or match.match_id,
                 "ballNumber": b.ball_number,
                 "innings": b.innings,
                 "role": b.role,
@@ -84,7 +85,6 @@ def _match_to_dict(match: Match) -> Dict[str, Any]:
             }
             for b in (match.balls or [])
         ],
-    }
 
 
 class SQLiteRepository(Repository):
