@@ -258,37 +258,55 @@ class SQLiteRepository(Repository):
             defaults = _default_stats_dict(player_id)
             row = LifetimeStats(
                 player_id=player_id,
+                total_matches=0,
                 by_mode=defaults["byMode"],
                 best_score=defaults["bestScore"],
+                longest_not_out_streak=0,
+                current_not_out_streak=0,
                 pick_counts=defaults["pickCounts"],
+                sixes_scored=0,
+                fours_scored=0,
+                current_win_streak=0,
+                best_win_streak=0,
             )
             db.add(row)
 
-        by_mode = dict(row.by_mode)
-        best_score = dict(row.best_score)
-        pick_counts = dict(row.pick_counts)
+        by_mode = dict(row.by_mode or {})
+        best_score = dict(row.best_score or {})
+        pick_counts = dict(row.pick_counts or {})
 
         if mode not in by_mode:
             mode = "classic"
+        by_mode.setdefault(mode, {"matches": 0, "wins": 0, "losses": 0, "draws": 0})
 
-        row.total_matches += 1
+        row.total_matches = (row.total_matches or 0) + 1
         by_mode[mode]["matches"] = int(by_mode[mode].get("matches", 0)) + 1
+
+        current_win_streak = row.current_win_streak or 0
+        best_win_streak = row.best_win_streak or 0
 
         if result == "won":
             by_mode[mode]["wins"] = int(by_mode[mode].get("wins", 0)) + 1
-            row.current_win_streak += 1
-            row.best_win_streak = max(row.best_win_streak, row.current_win_streak)
+            current_win_streak += 1
+            best_win_streak = max(best_win_streak, current_win_streak)
         elif result == "lost":
             by_mode[mode]["losses"] = int(by_mode[mode].get("losses", 0)) + 1
-            row.current_win_streak = 0
+            current_win_streak = 0
         elif result == "draw":
             by_mode[mode]["draws"] = int(by_mode[mode].get("draws", 0)) + 1
-            row.current_win_streak = 0
+            current_win_streak = 0
+
+        row.current_win_streak = current_win_streak
+        row.best_win_streak = best_win_streak
 
         if score > int(best_score.get(mode, 0)):
             best_score[mode] = score
 
-        running_not_out = row.current_not_out_streak
+        running_not_out = row.current_not_out_streak or 0
+        longest_not_out = row.longest_not_out_streak or 0
+        sixes_scored = row.sixes_scored or 0
+        fours_scored = row.fours_scored or 0
+
         for b in match.get("balls", []):
             pick = b.get("playerPick")
             if isinstance(pick, int) and 0 <= pick <= 6:
@@ -299,14 +317,17 @@ class SQLiteRepository(Repository):
                     running_not_out = 0
                 else:
                     running_not_out += 1
-                    row.longest_not_out_streak = max(row.longest_not_out_streak, running_not_out)
+                    longest_not_out = max(longest_not_out, running_not_out)
                     runs = int(b.get("runs", 0))
                     if runs == 6:
-                        row.sixes_scored += 1
+                        sixes_scored += 1
                     elif runs == 4:
-                        row.fours_scored += 1
+                        fours_scored += 1
 
         row.current_not_out_streak = running_not_out
+        row.longest_not_out_streak = longest_not_out
+        row.sixes_scored = sixes_scored
+        row.fours_scored = fours_scored
         row.by_mode = by_mode
         row.best_score = best_score
         row.pick_counts = pick_counts
