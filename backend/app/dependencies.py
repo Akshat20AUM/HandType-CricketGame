@@ -1,22 +1,16 @@
-import os
 from functools import lru_cache
 from types import SimpleNamespace
 
 from fastapi import Depends, HTTPException, Request, status
 
-from app.repositories.dynamodb_repo import DynamoDBRepository
+from app.repositories import get_repository
+from app.repositories.base import Repository
 from app.security import hash_token
 
 
 @lru_cache(maxsize=1)
-def get_repo() -> DynamoDBRepository:
-    table_name = os.environ.get("DYNAMODB_TABLE_NAME") or os.environ.get("DYNAMODB_TABLE", "")
-    if not table_name:
-        raise RuntimeError(
-            "Missing DynamoDB table name. Set DYNAMODB_TABLE_NAME or DYNAMODB_TABLE in Lambda env vars."
-        )
-    region_name = os.environ.get("AWS_REGION", "ap-south-1")
-    return DynamoDBRepository(table_name=table_name, region_name=region_name)
+def get_repo() -> Repository:
+    return get_repository()
 
 
 def _extract_bearer_token(request: Request) -> str | None:
@@ -28,6 +22,12 @@ def _extract_bearer_token(request: Request) -> str | None:
         return None
     token = parts[1].strip()
     return token or None
+
+
+def _to_player_namespace(player_data):
+    if isinstance(player_data, dict):
+        return SimpleNamespace(**player_data)
+    return player_data
 
 
 def get_current_player(request: Request):
@@ -48,7 +48,7 @@ def get_current_player(request: Request):
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    return SimpleNamespace(**player_data)
+    return _to_player_namespace(player_data)
 
 
 def get_optional_player(request: Request):
@@ -60,4 +60,4 @@ def get_optional_player(request: Request):
     player_data = get_repo().get_player_by_token_hash(token_hash)
     if not player_data:
         return None
-    return SimpleNamespace(**player_data)
+    return _to_player_namespace(player_data)
