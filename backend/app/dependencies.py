@@ -26,7 +26,12 @@ def _extract_bearer_token(request: Request) -> str | None:
 
 def _to_player_namespace(player_data):
     if isinstance(player_data, dict):
-        return SimpleNamespace(**player_data)
+        data = dict(player_data)
+        if "player_id" in data and "id" not in data:
+            data["id"] = data["player_id"]
+        elif "id" in data and "player_id" not in data:
+            data["player_id"] = data["id"]
+        return SimpleNamespace(**data)
     return player_data
 
 
