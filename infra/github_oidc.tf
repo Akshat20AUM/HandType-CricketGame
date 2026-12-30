@@ -31,8 +31,8 @@ resource "aws_iam_role" "github_deploy" {
           }
           StringLike = {
             "token.actions.githubusercontent.com:sub" = [
-              "repo:${var.github_repo}:ref:refs/heads/main",
-              "repo:${var.github_repo}:environment:production"
+              "repo:Akshat20AUM@241439580/HandType-CricketGame@1498924181:ref:refs/heads/main",
+              "repo:Akshat20AUM@241439580/HandType-CricketGame@1498924181:environment:production"
             ]
           }
         }
@@ -101,8 +101,8 @@ resource "aws_iam_role" "github_infra" {
           }
           StringLike = {
             "token.actions.githubusercontent.com:sub" = [
-              "repo:${var.github_repo}:environment:infrastructure",
-              "repo:${var.github_repo}:ref:refs/heads/main"
+              "repo:Akshat20AUM@241439580/HandType-CricketGame@1498924181:environment:infrastructure",
+              "repo:Akshat20AUM@241439580/HandType-CricketGame@1498924181:ref:refs/heads/main"
             ]
           }
         }
