@@ -58,15 +58,15 @@ resource "aws_iam_role_policy" "github_deploy_policy" {
           "s3:DeleteObject"
         ]
         Resource = [
-          aws_s3_bucket.site.arn,
-          "${aws_s3_bucket.site.arn}/*"
+          aws_s3_bucket.game.arn,
+          "${aws_s3_bucket.game.arn}/*"
         ]
       },
       {
         Sid      = "CloudFrontInvalidate"
         Effect   = "Allow"
         Action   = ["cloudfront:CreateInvalidation"]
-        Resource = aws_cloudfront_distribution.site.arn
+        Resource = aws_cloudfront_distribution.game.arn
       },
       {
         Sid    = "LambdaUpdateCode"
