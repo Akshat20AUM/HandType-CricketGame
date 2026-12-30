@@ -2,7 +2,7 @@
 variable "github_repo" {
   description = "GitHub repository in OWNER/REPO format"
   type        = string
-  default     = "AkshatRaut/handtype-cricket"
+  default     = "Akshat20AUM/HandType-CricketGame"
 }
 
 # 1. GitHub Actions OIDC Identity Provider (create once per AWS account)
@@ -24,7 +24,7 @@ resource "aws_iam_role" "github_deploy" {
         Principal = {
           Federated = aws_iam_openid_connect_provider.github.arn
         }
-        Action = "sts.amazonaws.com:AssumeRoleWithWebIdentity"
+        Action = "sts:AssumeRoleWithWebIdentity"
         Condition = {
           StringEquals = {
             "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
@@ -94,7 +94,7 @@ resource "aws_iam_role" "github_infra" {
         Principal = {
           Federated = aws_iam_openid_connect_provider.github.arn
         }
-        Action = "sts.amazonaws.com:AssumeRoleWithWebIdentity"
+        Action = "sts:AssumeRoleWithWebIdentity"
         Condition = {
           StringEquals = {
             "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
