@@ -69,9 +69,9 @@ resource "aws_iam_role_policy" "github_deploy_policy" {
         Resource = aws_cloudfront_distribution.site.arn
       },
       {
-        Sid      = "LambdaUpdateCode"
-        Effect   = "Allow"
-        Action   = [
+        Sid    = "LambdaUpdateCode"
+        Effect = "Allow"
+        Action = [
           "lambda:UpdateFunctionCode",
           "lambda:GetFunction",
           "lambda:GetFunctionConfiguration"
